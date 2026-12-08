@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "milestone-tasks",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Run software projects as milestones broken into small, single-session tasks with a disk-backed handoff log and an independent code-reviewer prompt after every task.",
   "author": {
     "name": "Tony Vargas",

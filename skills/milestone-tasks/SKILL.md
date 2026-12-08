@@ -1,6 +1,10 @@
 ---
 name: milestone-tasks
-description: Run a project as milestones broken into small tasks, each worked in its own fresh context window, with a handoff log on disk and a ready-to-paste code-reviewer prompt after every task. Use when the user says "/milestone-tasks", asks to plan a milestone into tasks, to start/do the next task, to work task X, or to write a review prompt for a finished task, and in any project that already has docs/progress.md and docs/tasks/.
+description: Run a project as milestones broken into small tasks, each worked in its own fresh context window, with a disk-backed handoff log and a ready-to-paste code-reviewer prompt after every task. Use when the user says "/milestone-tasks", asks to initialize a design doc, plan a milestone into tasks, check milestone status, start/resume a task, write a review prompt, or fix code-review findings, and in any project that already has docs/progress.md and docs/tasks/. Do not use for one-off single-file fixes or pure questions in projects that do not use this workflow.
+license: MIT
+metadata:
+  author: Tony Vargas
+  version: "1.1.0"
 ---
 
 # milestone-tasks
@@ -15,84 +19,98 @@ A fresh session knows nothing except what's on disk, so everything goes through 
 
 ## Files (under the project root)
 
-- `docs/<design doc>.md`: the design, if one exists. It holds the decisions; the task files refer to it and never duplicate it.
+- `docs/<design doc>.md`: the design (typically `docs/design.md`), if one exists. It holds the decisions and constraints; task files link to it and never duplicate it.
 - `docs/tasks/m<N>-<NN>-<slug>.md`: one file per task (e.g. `m1-02-catalog-extractor.md`).
-- `docs/progress.md`: the handoff log. A status table of every task at the top, then dated entries, newest last.
+- `docs/progress.md`: the handoff log with three parts in order:
+  1. **Status table** of every task at the top (Task, Title, Status, Depends on, Review).
+  2. **Codebase Patterns & Gotchas** pinned right below the table — durable invariants, build/test commands, and traps discovered across tasks so every fresh session sees them immediately.
+  3. **Dated entries**, newest last (task handoffs, checkpoints, review fixes, milestone summaries).
+- `docs/reviews/m<N>-<NN>-review-prompt.md`: saved self-contained prompt for the independent reviewer.
+- `docs/reviews/m<N>-<NN>-review.md`: optional saved output from the reviewer session, used when addressing findings.
 
-If the project already has its own conventions for these (another folder, a TASKS.md), use them instead and say so once.
+If the project already has its own conventions for these (another folder, a `TASKS.md`), use them instead and say so once. Starter templates live in [assets/](assets/).
+
+## Mode 0: initialize a project (`/milestone-tasks init`)
+
+Optional bootstrap for greenfield projects without a design doc:
+
+1. Ask concise clarifying questions only for what isn't already clear (goals, non-goals, stack, constraints, rough milestones).
+2. Write `docs/design.md` using [assets/design-template.md](assets/design-template.md) and initialize `docs/progress.md` using [assets/progress-template.md](assets/progress-template.md).
+3. If the project isn't a git repo, suggest `git init` once.
+4. **Stop.** Print the kickoff line for planning the first milestone: `/milestone-tasks plan m1`.
 
 ## Mode 1: plan a milestone (`/milestone-tasks plan <milestone>`)
 
 1. Read the design doc and `docs/progress.md` if they exist.
 2. Split the milestone into tasks a single session can finish and a reviewer can check in one sitting. Usually 4–10. Order them by dependency.
-3. Write one task file per task, using this template:
-
-   ```markdown
-   # m<N>-<NN>: <title>
-
-   **Status:** todo | in progress | done | blocked
-   **Depends on:** <task ids, or none>
-
-   ## Goal
-   One paragraph: what exists after this task that didn't before.
-
-   ## Context
-   Design decisions that apply (link sections of the design doc), and facts from earlier tasks it relies on (link progress entries).
-
-   ## Scope
-   Files and folders this task may create or change. What is explicitly out of scope.
-
-   ## Inputs / outputs
-   What it reads, what it produces (files, commands, data), with paths.
-
-   ## Acceptance criteria
-   A checklist the reviewer can verify: commands that must run, tests that must pass, numbers to report.
-
-   ## Review focus
-   The specific things most likely to go wrong in this task.
-   ```
-
-4. Create or update `docs/progress.md`: add the milestone's tasks to the status table, plus a dated entry saying the plan was written.
+3. Write one task file per task using [assets/task-template.md](assets/task-template.md) (with sections: `Goal`, `Context`, `Scope`, `Inputs / outputs`, `Acceptance criteria`, `Review focus`).
+4. Create or update `docs/progress.md` (using [assets/progress-template.md](assets/progress-template.md) if new): add the milestone's tasks to the status table, plus a dated entry saying the plan was written.
 5. If the project isn't a git repo, suggest `git init` once. One commit per task makes review a diff.
-6. **Stop.** Don't start a task in this session. Print the kickoff line for the first task (see below).
+6. **Stop.** Don't start a task in this session. Print the kickoff line for the first task.
 
 ## Mode 2: do a task (`/milestone-tasks next` or `/milestone-tasks <task id>`)
 
 1. **Fresh-context check.** If this session has already worked a different task, or has done substantial unrelated work, don't start. Print the kickoff line and tell the user to open a new session. (If the harness can start a new session itself, offer that instead.)
-2. Read the design doc, `docs/progress.md`, and the task file. `next` means the first `todo` task whose dependencies are all `done`.
+2. Read the design doc, `docs/progress.md` (especially **Codebase Patterns & Gotchas** and recent entries), and the task file. `next` means the first `in progress` task with a checkpoint to resume, or otherwise the first `todo` task whose dependencies are all `done`.
 3. Set the task's status to `in progress` in its file and in the progress table.
 4. Do the work, staying inside **Scope**. If the task turns out to need out-of-scope changes or a design change, stop and ask. Don't silently widen it.
-5. Verify every acceptance criterion yourself, and report honestly which passed and which didn't.
-6. Commit if the project uses git and the user allows commits. One commit per task, with the message starting `m<N>-<NN>:`.
-7. Update the files:
-   - Task file: status `done` (or `blocked`, with the reason).
-   - Progress log entry: date; what was built; files changed; acceptance results; **discoveries the next tasks need** (schema quirks, counts, gotchas); anything left open.
+5. **Verify with fresh evidence.** Run every acceptance criterion *after the final edit*. Report the exact commands run and observed results honestly — never mark a criterion passed based on memory or an earlier run.
+6. **If interrupted or blocked before finishing:** keep status `in progress` (or set `blocked` with the reason), append a brief **Checkpoint** entry to `docs/progress.md` (completed so far, what remains, uncommitted files), and print the kickoff line to resume this task in a fresh session. **Stop.**
+7. Commit if the project uses git and the user allows commits. One commit per task, with the message starting `m<N>-<NN>:`.
+8. Update the files:
+   - Task file: status `done`.
+   - `docs/progress.md`: update status table (`done`, Review: `pending`), promote any durable invariants/traps to **Codebase Patterns & Gotchas**, and append a dated entry (what was built, files changed, acceptance results with evidence, **discoveries the next tasks need**, anything left open).
    - Later task files whose plan changed because of what you learned.
-8. Write the **review prompt** (Mode 3) and print it in a fenced block. Also save it as `docs/reviews/m<N>-<NN>-review-prompt.md`.
-9. Print the kickoff line for the next task. Don't start it.
+9. Write the **review prompt** (Mode 3), save it to `docs/reviews/m<N>-<NN>-review-prompt.md`, and print it in a fenced block.
+10. Print the kickoff line for the next task. Don't start it.
 
 ## Mode 3: review prompt (`/milestone-tasks review <task id>`)
 
-Write a self-contained prompt for a reviewer who has no context. It must include:
+Write a self-contained prompt for a reviewer who has no context, following [assets/review-prompt-template.md](assets/review-prompt-template.md). It must include:
 
-- **Role and scope:** "You are reviewing task m<N>-<NN> of <project>. Review only this task's changes." Include the exact diff command (`git diff <base>..<head>` or `git show <commit>`), or the list of files if there's no git.
-- **What to read first:** paths to the design doc sections, the task file, and the task's progress entry.
-- **Acceptance criteria:** copied from the task file, each to be verified, re-running commands and tests where possible.
+- **Role and scope:** "You are reviewing task m<N>-<NN> of <project>. Review only this task's changes." Include the exact diff command (`git show <commit>` or `git diff <base>..<head>`), or the list of files if there's no git.
+- **What to read first:** paths to the design doc sections, the task file, and `docs/progress.md` (pinned patterns + the task's entry).
+- **Acceptance criteria:** copied from the task file, each to be verified by re-running commands and tests where possible.
 - **Design constraints** that must hold (quoted from the design doc).
 - **Review focus:** the task's own list, plus the defaults below.
 - **Defaults to check every time:** correctness bugs and edge cases; error handling; data loss or destructive operations; secrets or personal data in code or logs; tests that actually test the behavior; scope creep beyond the task; code that later tasks will trip over.
-- **Output format:** findings ranked by severity (blocker / should-fix / nit), each with file:line, what's wrong, a concrete failure scenario, and a suggested fix. End with a verdict: approve, or approve once the blockers are fixed. The reviewer reports only and makes no edits unless asked.
+- **Output format:** findings ranked by severity (`blocker` / `should-fix` / `nit`), each with `file:line`, what's wrong, a concrete failure scenario, and a suggested fix. End with a verdict: `approve`, or `approve once the blockers are fixed`. The reviewer reports only and makes no edits unless asked. Remind the user they can save the findings to `docs/reviews/m<N>-<NN>-review.md` or paste them into `/milestone-tasks fix m<N>-<NN>`.
+
+## Mode 4: address review findings (`/milestone-tasks fix <task id>`)
+
+1. **Fresh-context check.** Prefer a fresh session (don't run inside a session that already worked a *different* task).
+2. Read the task file, `docs/progress.md`, and the reviewer's findings (from `docs/reviews/m<N>-<NN>-review.md` if present, or pasted by the user).
+3. Address every `blocker`, fix `should-fix` items (or state clearly why one is intentionally deferred), and apply `nit` items only when trivial and strictly in scope. If a fix requires out-of-scope or design changes, stop and ask.
+4. **Re-verify with fresh evidence:** re-run every acceptance criterion and relevant tests *after the final edit* and report exact results.
+5. Commit if git is used and commits are allowed, with the message starting `m<N>-<NN> (fix):`.
+6. Update `docs/progress.md`: update the Review column (`fixes applied` or `approved`), promote any new durable gotchas to **Codebase Patterns & Gotchas**, and append a short dated entry listing which findings were fixed or deferred.
+7. If any `blocker` was fixed, write and save an updated review prompt (`docs/reviews/m<N>-<NN>-review-prompt.md`) referencing the fix commit so the reviewer can confirm. Otherwise print the kickoff line for the next task. **Stop.**
+
+## Mode 5: status (`/milestone-tasks status`)
+
+Read-only snapshot — never triggers the fresh-context refusal and never modifies files.
+
+1. Read `docs/progress.md` and scan `docs/tasks/` (and `docs/reviews/` if present).
+2. Report concisely:
+   - Current milestone progress (`done` / total).
+   - Any `in progress` task (noting checkpoint details) or `blocked` task (with reason).
+   - Tasks with `pending` or unresolved review findings.
+   - Next unblocked `todo` task(s) and the exact kickoff line to paste into a fresh session.
 
 ## Kickoff line
 
 What the user pastes into a new session to run a task:
 
-```
+```text
 /milestone-tasks m<N>-<NN>
 ```
 
-When the skill isn't installed where the new session runs, use the long form instead: "Read docs/<design>.md, docs/progress.md and docs/tasks/m<N>-<NN>-<slug>.md, then do that task following its acceptance criteria. When done, update the progress log and write a code-reviewer prompt."
+When the skill isn't installed where the new session runs, use the long form instead:
+
+```text
+Read docs/<design>.md, docs/progress.md and docs/tasks/m<N>-<NN>-<slug>.md, then do that task following its acceptance criteria. When done, update the progress log and write a code-reviewer prompt.
+```
 
 ## Starting a new milestone
 
-When the last task of a milestone is `done`, add a milestone summary entry to the progress log: what now works, the open issues carried forward, and the review findings still unresolved. Then tell the user to open a new session and run `/milestone-tasks plan m<N+1>`.
+When the last task of a milestone is `done`, add a milestone summary entry to `docs/progress.md`: what now works, the open issues carried forward, and any review findings still unresolved. Then tell the user to open a new session and run `/milestone-tasks plan m<N+1>`.

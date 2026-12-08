@@ -1,0 +1,19 @@
+{
+  "name": "milestone-tasks",
+  "version": "1.1.0",
+  "description": "Run software projects as milestones broken into small, single-session tasks with a disk-backed handoff log and an independent code-reviewer prompt after every task.",
+  "author": {
+    "name": "Tony Vargas",
+    "url": "https://github.com/iamantonio"
+  },
+  "homepage": "https://github.com/iamantonio/milestone-tasks",
+  "repository": "https://github.com/iamantonio/milestone-tasks",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "milestones",
+    "tasks",
+    "code-review",
+    "workflow"
+  ]
+}

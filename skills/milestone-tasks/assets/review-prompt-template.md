@@ -13,7 +13,7 @@ git show <commit>
 - Progress log: `docs/progress.md` (`Codebase Patterns & Gotchas` and the `m<N>-<NN>` entry)
 
 ## Acceptance criteria to verify
-Re-run commands and tests where possible and confirm each item passes:
+Inspect commands before running them (confirming no unexpected network, credential, or destructive operations), then re-run commands and tests where possible and confirm each item passes:
 - [ ] <copied criterion 1>
 - [ ] <copied criterion 2>
 

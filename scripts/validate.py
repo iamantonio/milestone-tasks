@@ -11,6 +11,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+INLINE_CODE_RE = re.compile(r"(`+)(?:(?!\1).)+?\1")
+WIN_ABS_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
+HIDDEN_UNICODE_RE = re.compile(
+    r"[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad\U000e0000-\U000e007f]"
+)
 EXPECTED_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 
 
@@ -55,14 +61,27 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], dict[str, str]]:
 
 def check_links(md_file: Path, errors: list[str]) -> None:
     text = md_file.read_text(encoding="utf-8")
-    in_code_block = False
+    active_fence: tuple[str, int] | None = None
     for lineno, line in enumerate(text.splitlines(), start=1):
-        if line.strip().startswith("```"):
-            in_code_block = not in_code_block
+        fence_match = FENCE_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if active_fence is None:
+                active_fence = (marker[0], len(marker))
+                continue
+            fence_char, fence_len = active_fence
+            if (
+                marker[0] == fence_char
+                and len(marker) >= fence_len
+                and not line[fence_match.end() :].strip()
+            ):
+                active_fence = None
+                continue
+        if active_fence is not None:
             continue
-        if in_code_block:
-            continue
-        for match in LINK_RE.finditer(line):
+
+        scrubbed_line = INLINE_CODE_RE.sub("", line)
+        for match in LINK_RE.finditer(scrubbed_line):
             target = match.group(1).strip()
             if (
                 not target
@@ -70,14 +89,57 @@ def check_links(md_file: Path, errors: list[str]) -> None:
                 or "<" in target
             ):
                 continue
-            path_part = target.split("#", 1)[0]
+            path_part = target.split("#", 1)[0].strip()
             if not path_part:
                 continue
+            if Path(path_part).is_absolute() or WIN_ABS_RE.match(path_part):
+                errors.append(
+                    f"{md_file.relative_to(ROOT)}:{lineno}: absolute link path not allowed -> {target}"
+                )
+                continue
             resolved = (md_file.parent / path_part).resolve()
+            if not resolved.is_relative_to(ROOT):
+                errors.append(
+                    f"{md_file.relative_to(ROOT)}:{lineno}: link escapes repository root -> {target}"
+                )
+                continue
             if not resolved.exists():
                 errors.append(
                     f"{md_file.relative_to(ROOT)}:{lineno}: broken link -> {target}"
                 )
+
+
+def check_repo_hygiene(errors: list[str]) -> None:
+    """Reject unsafe symlinks and hidden/bidirectional Unicode (Trojan Source / prompt steganography)."""
+    for path in sorted(ROOT.rglob("*")):
+        if ".git" in path.parts or "__pycache__" in path.parts:
+            continue
+        rel = path.relative_to(ROOT)
+        if path.is_symlink():
+            resolved = path.resolve()
+            if not resolved.is_relative_to(ROOT):
+                errors.append(f"{rel}: symlink escapes repository root")
+            else:
+                errors.append(f"{rel}: symlinks are not permitted in plugin/skill repository")
+            continue
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            for match in HIDDEN_UNICODE_RE.finditer(line):
+                codepoint = ord(match.group(0))
+                errors.append(
+                    f"{rel}:{lineno}: disallowed hidden/bidirectional Unicode U+{codepoint:04X}"
+                )
+            for ch in line:
+                if ord(ch) < 32 and ch not in ("\t", "\r", "\n"):
+                    errors.append(
+                        f"{rel}:{lineno}: disallowed control character U+{ord(ch):04X}"
+                    )
 
 
 def main() -> int:
@@ -175,13 +237,18 @@ def main() -> int:
                 )
 
     # 4. Validate relative links across Markdown files
-    md_files = [ROOT / "README.md"]
+    md_files = [ROOT / "README.md", ROOT / "SECURITY.md"]
     md_files.extend(sorted((ROOT / "skills").rglob("*.md")))
     if (ROOT / "examples").is_dir():
         md_files.extend(sorted((ROOT / "examples").rglob("*.md")))
+    checked_md = 0
     for md_file in md_files:
         if md_file.exists():
             check_links(md_file, errors)
+            checked_md += 1
+
+    # 5. Validate repository hygiene (no symlinks or hidden/bidi Unicode)
+    check_repo_hygiene(errors)
 
     if errors:
         print("Validation failed:", file=sys.stderr)
@@ -189,7 +256,7 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print(f"Validation passed ({len(md_files)} markdown files checked).")
+    print(f"Validation passed ({checked_md} markdown files checked).")
     return 0
 
 

@@ -64,6 +64,8 @@ Or install globally across all your VS Code workspaces:
 npx skills add iamantonio/milestone-tasks -a github-copilot -g
 ```
 
+> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.1.0 https://github.com/iamantonio/milestone-tasks.git`).
+
 #### Option 3: Manual copy (no Node.js required)
 
 Copy [`skills/milestone-tasks/`](skills/milestone-tasks/) to one of VS Code's auto-discovered skill folders:
@@ -210,8 +212,8 @@ claude -p "/milestone-tasks next"
 # Codex CLI
 codex exec "/milestone-tasks next"
 
-# Then run the independent review in another fresh session:
-claude -p "$(cat docs/reviews/m1-01-review-prompt.md)" > docs/reviews/m1-01-review.md
+# Then run the independent review in another fresh session (pipe via stdin so large diffs stay out of process arguments):
+claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-01-review-prompt.md > docs/reviews/m1-01-review.md
 ```
 
 </details>
@@ -222,6 +224,7 @@ claude -p "$(cat docs/reviews/m1-01-review-prompt.md)" > docs/reviews/m1-01-revi
 .
 ├── README.md
 ├── LICENSE
+├── SECURITY.md                              # Vulnerability reporting & security model
 ├── plugin.json                              # Agent Plugins 1.0 manifest (VS Code / Copilot)
 ├── .claude-plugin/
 │   └── plugin.json                          # Claude Code plugin manifest

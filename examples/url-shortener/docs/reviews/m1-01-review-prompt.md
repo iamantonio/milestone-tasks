@@ -12,7 +12,7 @@ git show a4f91c2
 - Progress log: `docs/progress.md` (`Codebase Patterns & Gotchas` and the `m1-01` entry)
 
 ## Acceptance criteria to verify
-Re-run commands and tests where possible and confirm each item passes:
+Inspect commands before running them (confirming no unexpected network, credential, or destructive operations), then re-run commands and tests where possible and confirm each item passes:
 - [ ] `pytest -q` runs and passes all unit tests covering URL validation, code generation, CRUD, collision retry, and click counting.
 - [ ] `validate_url` rejects `javascript:`, `data:`, `file:`, empty hostnames, and URLs > 2,048 chars.
 - [ ] `LinkStore.init_db()` sets SQLite `journal_mode` to `wal` (verified by test).

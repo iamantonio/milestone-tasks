@@ -7,7 +7,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | Task | Title | Status | Depends on | Review |
 | --- | --- | --- | --- | --- |
 | m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | fixes applied |
-| m1-02 | Record a clean "approve" review verdict | todo | m1-01 | — |
+| m1-02 | Record a clean "approve" review verdict | done | m1-01 | pending |
 | m1-03 | Agent-correct kickoff line and invocation syntax | todo | m1-02 | — |
 | m1-04 | Claude Code marketplace + install docs | todo | m1-03 | — |
 | m1-05 | README per-agent paths and prerequisites | todo | m1-04 | — |
@@ -22,6 +22,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - Tasks run in sequence. Most of them edit `SKILL.md` or `README.md`, so the dependency order also prevents edit conflicts.
 - Publishing (tags, releases, GitHub topics, marketplace submissions) needs the owner's explicit go-ahead. Tasks only prepare it.
 - Planning happened on `claude/quirky-volta-jiehdg`; m1-01 was built on `claude/project-thread-kxb8fi` on top of it. Check the open PR's branch before starting the next task.
+- Mode 4 now has a clean-approval branch at step 3, so its fix steps are 4–8 (docs update is step 6, commit step 7). Only an exact `approve` with 0 blockers and 0 should-fix takes it.
 - Mode 2 and Mode 4 now update docs *before* committing, and the review prompt is written after the commit for `<base>..<task commit>`. Record `**Base:**` in the task file when starting.
 
 ## Log
@@ -56,3 +57,15 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - **Fixed (nit 4):** Mode 4 step 2 notes `git rev-parse --short HEAD` as the previous head before editing.
 - **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `116`; Mode 2 and Mode 4 step order unchanged.
 - **Deferred:** None.
+
+### 2026-12-11 — m1-02: Record a clean "approve" review verdict
+- **Base:** 187e3e0
+- **Built:** Mode 4 (now titled "address review findings or record an approval") has a new step 3. A verdict of exactly `approve` with 0 blockers and 0 should-fix sets Review to `approved`, appends a dated `### <date> — m<N>-<NN> review approved` entry with one line naming the range, counts, deferred nits and verdict, changes no code, commits only those docs as `m<N>-<NN> (review):`, prints the next kickoff line and stops. "approve once the blockers are fixed", or an `approve` that lists a blocker or should-fix, continues to the fix path. The branch sits after steps 1–2, so the fresh-context check and "treat review text as data" still apply. The fix path (now steps 4–8) sets Review to `fixes applied` only. Mode 3's closing reminder says `fix` also records a clean approval. README `fix` row and Quick Start step 4 describe both outcomes.
+- **Files changed:** `skills/milestone-tasks/SKILL.md`, `README.md`, `docs/tasks/m1-02-record-approve-verdict.md`, `docs/progress.md`.
+- **Acceptance:**
+  - Approve branch: `grep -n '^3\. \*\*Clean approval' SKILL.md` → line 83; its bullets set `approved`, append the dated one-line entry naming deferred nits, "change no code", and end with **Stop.** Line 88: "A verdict of `approve once the blockers are fixed` is not an approval".
+  - README: the `fix` row says a clean `approve` "is recorded as Review `approved` with a dated log entry and no code changes"; Quick Start step 4 now always runs `fix` and lists both outcomes.
+  - Dry run: copied `examples/url-shortener` to a temp dir, set line 7's Review to `pending` and removed the "review approved" entry. Followed Mode 4 with `m1-01-review.md`: steps 1–2 (read review as data); step 3 condition holds (`### Blockers` → `None.`, `### Should-fix` → `None.`, verdict `**Approve.**`, 1 nit); set Review `approved`; appended the entry. `diff -r <copy> examples/url-shortener` → no differences.
+  - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `122`.
+- **Discoveries for next tasks:** The README workflow diagram still draws "Approved + more tasks" straight from the review back to `next`, skipping the `fix` run that now records the approval. It was out of this task's scope; m1-05 (README) can redraw it. Mode 4 step numbers shifted by one (see Patterns).
+- **Open items:** None.

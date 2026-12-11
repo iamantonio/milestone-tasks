@@ -1,6 +1,7 @@
 # m1-02: Record a clean "approve" review verdict
 
-**Status:** todo
+**Status:** done
+**Base:** 187e3e0
 **Depends on:** m1-01
 
 ## Goal
@@ -27,10 +28,10 @@ Out of scope:
 - Produces: a Mode 4 branch for an approve verdict, and matching README wording.
 
 ## Acceptance criteria
-- [ ] Mode 4 says that a verdict of `approve` with 0 blockers and 0 should-fix triggers three things: Review set to `approved`, a one-line dated log entry that names any deferred nits, no code changes, then **Stop**.
-- [ ] The README `fix` row and Quick Start step 4 describe recording an approval as well as fixing findings.
-- [ ] A dry read-through on a copy of the example, with the Review cell set to `pending` and m1-01-review.md as input, ends at the state shown in `examples/url-shortener/docs/progress.md:7` and `:29-30`. Report the steps followed.
-- [ ] `python3 scripts/validate.py` passes.
+- [x] Mode 4 says that a verdict of `approve` with 0 blockers and 0 should-fix triggers three things: Review set to `approved`, a one-line dated log entry that names any deferred nits, no code changes, then **Stop**.
+- [x] The README `fix` row and Quick Start step 4 describe recording an approval as well as fixing findings.
+- [x] A dry read-through on a copy of the example, with the Review cell set to `pending` and m1-01-review.md as input, ends at the state shown in `examples/url-shortener/docs/progress.md:7` and `:29-30`. Report the steps followed.
+- [x] `python3 scripts/validate.py` passes.
 
 ## Review focus
 - An "approve once the blockers are fixed" verdict must not be treated as approval.

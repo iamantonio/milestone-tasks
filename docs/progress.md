@@ -1,0 +1,58 @@
+# Project Progress
+
+Design doc: [docs/improvements-research.md](improvements-research.md)
+
+## Status
+
+| Task | Title | Status | Depends on | Review |
+| --- | --- | --- | --- | --- |
+| m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | fixes applied |
+| m1-02 | Record a clean "approve" review verdict | todo | m1-01 | — |
+| m1-03 | Agent-correct kickoff line and invocation syntax | todo | m1-02 | — |
+| m1-04 | Claude Code marketplace + install docs | todo | m1-03 | — |
+| m1-05 | README per-agent paths and prerequisites | todo | m1-04 | — |
+| m1-06 | Harden validate.py + unit tests | todo | m1-04 | — |
+| m1-07 | v1.2.0 release prep (owner publishes) | todo | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | — |
+
+## Codebase Patterns & Gotchas
+- Validate with `python3 scripts/validate.py` (stdlib only; must exit 0). It enforces version and name agreement across `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version`, so bump all of them together.
+- The repo is zero-dependency: no `pip` or npm dependencies in the shipped skill or in `scripts/`.
+- SKILL.md frontmatter may use only the Agent Skills spec keys: `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`. Other keys break claude.ai upload and `package_skill.py`.
+- The hygiene check scans every file for hidden or bidirectional Unicode and control characters. Em dashes are fine; zero-width characters are not.
+- Tasks run in sequence. Most of them edit `SKILL.md` or `README.md`, so the dependency order also prevents edit conflicts.
+- Publishing (tags, releases, GitHub topics, marketplace submissions) needs the owner's explicit go-ahead. Tasks only prepare it.
+- Planning happened on `claude/quirky-volta-jiehdg`; m1-01 was built on `claude/project-thread-kxb8fi` on top of it. Check the open PR's branch before starting the next task.
+- Mode 2 and Mode 4 now update docs *before* committing, and the review prompt is written after the commit for `<base>..<task commit>`. Record `**Base:**` in the task file when starting.
+
+## Log
+
+### 2026-12-11 — Milestone 1 planned
+- Split m1 into 7 dependency-ordered tasks under `docs/tasks/`, based on `docs/improvements-research.md` improvements #1–#5, #7, #8 and #11 (the small-effort items on correctness, compatibility and distribution).
+- Deferred to m2 (medium effort, or need m1 in place first):
+  - #6: behavioral evals.
+  - #9: `claude plugin validate` and `skills-ref` in CI.
+  - #10: offer a subagent review.
+  - #12: `scripts/status.py`.
+
+### 2026-12-11 — m1-01: Mode 2 commits its own handoff, base commit, tick criteria
+- **Base:** 32ce403
+- **Built:** Mode 2 records `**Base:** <commit>` in the task file at step 3, updates the task file and `docs/progress.md` at step 7, commits at step 8, then writes the review prompt for `<base>..<task commit>` at step 9 (left uncommitted or committed alone as `m<N>-<NN> (review prompt)`). Criteria are ticked only with quoted evidence. Mode 4 now updates docs (step 5) before the fix commit (step 6). Mode 3 and the review template use `git diff <base>..<head>`, with `git show <commit>` as the single-commit shorthand and a file list without git. The progress template documents the handoff entry shape, including `Base:`.
+- **Files changed:** `skills/milestone-tasks/SKILL.md`, `skills/milestone-tasks/assets/review-prompt-template.md`, `skills/milestone-tasks/assets/progress-template.md`, `examples/url-shortener/docs/tasks/m1-01-storage-and-shortener.md`, `examples/url-shortener/docs/reviews/m1-01-review-prompt.md`, `examples/url-shortener/docs/progress.md`, `README.md`, `docs/tasks/m1-01-mode2-handoff-order.md`, `docs/progress.md`.
+- **Acceptance:**
+  - Order: `awk '/^## Mode 2/,/^## Mode 3/' SKILL.md | grep -nE '^[0-9]+\.'` lists step 7 "Update the files *before* committing", step 8 "Commit", step 9 "Write the review prompt".
+  - Base/range: step 3 adds `**Base:** <commit>`; `grep -n 'git diff <base>'` matches `SKILL.md:71` and `review-prompt-template.md:6`; both keep `git show <commit>` as single-commit shorthand.
+  - Prompt placement: step 9 says "Leave the prompt file uncommitted, or commit it on its own as `m<N>-<NN> (review prompt)`".
+  - Mode 4: the same `grep` over Mode 4 lists step 5 "Update the files *before* committing, as in Mode 2" and step 6 "Commit".
+  - Ticking: step 7 says to tick `[x]` only for criteria verified with quoted evidence; `grep -c '\[x\]' examples/url-shortener/docs/tasks/m1-01-storage-and-shortener.md` → `4`.
+  - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `116`.
+- **Discoveries for next tasks:** m1-02 edits the Mode 4 Review column, which is now step 5 (docs before commit). The example review prompt now uses `git diff 7d3e0b1..a4f91c2`, and the example progress entry quotes evidence for each ticked criterion; keep both consistent when m1-02 changes the example review. README had three sentences that were false under the new order (the workflow diagram's D/E nodes and the `next` description), so they were reworded; no other README changes.
+- **Open items:** None.
+
+### 2026-12-11 — m1-01 review fixes
+- **Previous head:** 505ba0a. Review: `docs/reviews/m1-01-review.md`, verdict **approve**, 0 blockers.
+- **Fixed (should-fix 1):** README `fix` row now says it updates `docs/progress.md`, then commits.
+- **Fixed (should-fix 2):** Mode 2 step 3 only adds `**Base:**` if the task file has none, and keeps it on resume.
+- **Fixed (should-fix 3):** Mode 2 step 9 covers git without commits: `git diff <base>` plus the list of uncommitted files.
+- **Fixed (nit 4):** Mode 4 step 2 notes `git rev-parse --short HEAD` as the previous head before editing.
+- **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `116`; Mode 2 and Mode 4 step order unchanged.
+- **Deferred:** None.

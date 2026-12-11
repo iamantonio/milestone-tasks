@@ -3,9 +3,9 @@ You are reviewing task m<N>-<NN> of <project>. Review only this task's changes.
 ## Inspect the changes
 Run:
 ```bash
-git show <commit>
+git diff <base>..<head>
 ```
-*(Or inspect these files directly if not using git: `<file list>`.)*
+*(Use quoted hashes, not `HEAD`. If the range is a single commit, `git show <commit>` is equivalent. Without git, inspect these files directly: `<file list>`.)*
 
 ## Read first
 - Design doc: `docs/<design>.md` (sections: `<relevant sections>`)

@@ -3,7 +3,7 @@ You are reviewing task m1-01 of Shorty. Review only this task's changes.
 ## Inspect the changes
 Run:
 ```bash
-git show a4f91c2
+git diff 7d3e0b1..a4f91c2
 ```
 
 ## Read first

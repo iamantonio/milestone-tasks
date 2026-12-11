@@ -20,9 +20,14 @@
 - Split `m1` into 3 dependency-ordered tasks under `docs/tasks/` based on `docs/design.md`.
 
 ### 2026-04-01 — m1-01: SQLite storage & short-code generator
+- **Base:** 7d3e0b1
 - **Built:** `src/shorty/codes.py` (URL validation + `secrets`-backed 7-char base62 generator), `src/shorty/storage.py` (`LinkStore` with WAL mode, atomic click increment, collision retries), and unit tests in `tests/test_storage.py` and `tests/test_codes.py`.
 - **Files changed:** `pyproject.toml`, `src/shorty/__init__.py`, `src/shorty/codes.py`, `src/shorty/storage.py`, `tests/test_codes.py`, `tests/test_storage.py`
-- **Acceptance:** `pytest -q` → `14 passed in 0.18s`; WAL check verified `journal_mode == "wal"`.
+- **Acceptance:**
+  - `pytest -q` → `14 passed in 0.18s`.
+  - `pytest -q tests/test_codes.py -k rejects` → `6 passed` (`javascript:`, `data:`, `file:`, empty hostname, 2,049-char URL, whitespace-only).
+  - `pytest -q tests/test_storage.py -k wal` → `1 passed`; the test asserts `PRAGMA journal_mode` returns `"wal"`.
+  - `grep -nE 'execute\(f|%s|\.format\(' src/shorty/storage.py` → no matches; every `execute` call passes a `?` parameter tuple.
 - **Discoveries for next tasks:** `LinkStore.resolve_and_count(code)` returns `None` when a code does not exist and atomically increments `clicks` in a single `UPDATE ... RETURNING target_url` statement (requires SQLite 3.35+, bundled with Python 3.12). `m1-02` should call this directly in `GET /{code}` instead of separate read + write queries.
 - **Open items:** None.
 

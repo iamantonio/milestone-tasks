@@ -28,10 +28,10 @@ flowchart LR
     C --> D["Implement in scope,<br/>verify with evidence"]
     D --> E["Update progress.md, commit<br/>+ save review prompt"]
     E --> F["Separate Session<br/>Paste review prompt"]
-    F -->|"Blockers found"| G["Fresh Session<br/>/milestone-tasks fix m1-01"]
-    G --> F
-    F -->|"Approved + more tasks"| C
-    F -->|"Milestone complete"| H["Fresh Session<br/>/milestone-tasks plan m2"]
+    F -->|"Save review"| G["Fresh Session<br/>/milestone-tasks fix m1-01<br/>fix findings or record approval"]
+    G -->|"Blockers fixed"| F
+    G -->|"Approved + more tasks"| C
+    G -->|"Milestone complete"| H["Fresh Session<br/>/milestone-tasks plan m2"]
 ```
 
 ## Installation
@@ -135,10 +135,12 @@ Here is a typical cycle across fresh sessions:
 
 4. **Session 3 — Independent code review** *(open a new session)*
    Paste `docs/reviews/m1-01-review-prompt.md` into a fresh session. The reviewer inspects the diff read-only and returns severity-ranked findings (`blocker`, `should-fix`, `nit`) with a clear verdict.
-   - If blockers are found, save or paste the review into a fresh session and run:
-     ```text
-     /milestone-tasks fix m1-01
-     ```
+   Then save or paste the review into a fresh session and run:
+   ```text
+   /milestone-tasks fix m1-01
+   ```
+   - If the verdict is a clean `approve` (no `blocker` or `should-fix` findings), this records the approval: Review becomes `approved` and `docs/progress.md` gets a dated entry naming any deferred nits. No code changes; the doc update is committed on its own.
+   - Otherwise it fixes the findings, re-verifies, and commits. If blockers were fixed, it writes a new review prompt for another review.
 
 5. **Repeat** until every task in `m1` is `done`. After the final task, the agent appends a milestone summary to `docs/progress.md` and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
@@ -153,7 +155,7 @@ Here is a typical cycle across fresh sessions:
 | `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. |
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
 | `/milestone-tasks review <task-id>` | **Review** | Generates (or regenerates) a standalone, zero-context reviewer prompt for the specified task. |
-| `/milestone-tasks fix <task-id>` | **Fix** | Addresses `blocker` / `should-fix` review findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. |
+| `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. A clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. Otherwise it addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. |
 | `/milestone-tasks status` | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Key Guardrails Built Into the Skill

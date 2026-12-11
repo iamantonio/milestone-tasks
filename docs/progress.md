@@ -9,7 +9,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | fixes applied |
 | m1-02 | Record a clean "approve" review verdict | done | m1-01 | fixes applied |
 | m1-03 | Agent-correct kickoff line and invocation syntax | done | m1-02 | fixes applied |
-| m1-04 | Claude Code marketplace + install docs | done | m1-03 | pending |
+| m1-04 | Claude Code marketplace + install docs | done | m1-03 | fixes applied |
 | m1-05 | README per-agent paths and prerequisites | todo | m1-04 | — |
 | m1-06 | Harden validate.py + unit tests | todo | m1-04 | — |
 | m1-07 | v1.2.0 release prep (owner publishes) | todo | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | — |
@@ -120,4 +120,12 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Mismatch check, on a temporary copy of the repo: entry renamed to `milestone-taskz` → `plugins[0] name ('milestone-taskz') != plugin.json name ('milestone-tasks')`, exit 1. Same copy also fails for source `./../x`, name `claude-plugins-official` and name `claudeai-x` (exit 1 each).
   - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0.
 - **Discoveries for next tasks:** Claude Code (2.1.275+) also offers a one-step install, `claude plugin install milestone-tasks --marketplace iamantonio/milestone-tasks` (from `claude plugin install --help` and the `validate` advice); README keeps the documented two-step form, and m1-05 can add the one-liner if it wants. `validate.py`'s marketplace-name check uses the kebab-case `NAME_RE`, stricter than Claude Code's rule (letters, digits, `.`, `_`, `-`); fine for this repo, m1-06 can relax it. A `./skills`-style source still passes as long as it is a directory; checking it holds a plugin manifest is left to `claude plugin validate` (m2 #9). The validate output's `ICON_MISSING` matters only for a plugin-directory submission (publishing; owner's call).
-- **Open items:** The GitHub-source install (`claude plugin marketplace add iamantonio/milestone-tasks`) can only be checked after this merges to `main`. The VS Code deep link was not opened in VS Code (none here).
+- **Open items:** The GitHub-source install was verified from the PR branch by the reviewer with `claude plugin marketplace add 'iamantonio/milestone-tasks#claude/project-thread-rt97kc'` (throwaway HOME): added and installed. Re-checking on `main` after merge is optional. The VS Code deep link was not opened in VS Code (none here).
+
+### 2026-12-11 — m1-04 review fixes
+- **Previous head:** 6caac2b. Review: `docs/reviews/m1-04-review.md`, verdict **approve**, 0 blockers, 0 should-fix, 5 nits.
+- **Fixed (nit 1):** `validate.py` now fails when `.claude-plugin/marketplace.json` is missing, since the README's Claude Code install needs it.
+- **Fixed (nit 4):** README VS Code link notes the second prerequisite, Copilot Agent Host support.
+- **Fixed (nit 5):** the m1-04 open item now records the reviewer's GitHub install from the PR branch.
+- **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; on a temporary copy with `marketplace.json` removed → `Missing .claude-plugin/marketplace.json (the README's Claude Code install needs it)`, exit 1; `claude plugin validate .` → `√ Validation passed`.
+- **Deferred:** nits 2 (accept a bare `"."` source) and 3 (one error, not two, for a root entry name mismatch) moved to `docs/tasks/m1-06-validator-hardening.md` Context.

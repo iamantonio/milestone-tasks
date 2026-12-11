@@ -265,6 +265,10 @@ def main() -> int:
     marketplace_path = ROOT / ".claude-plugin" / "marketplace.json"
     if marketplace_path.exists():
         check_marketplace(marketplace_path, plugin_name, errors)
+    else:
+        errors.append(
+            "Missing .claude-plugin/marketplace.json (the README's Claude Code install needs it)"
+        )
 
     # 4. Validate skills/*/SKILL.md
     skills_dir = ROOT / "skills"

@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to `milestone-tasks` are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/); the version is the one in [plugin.json](plugin.json). `scripts/validate.py` checks that this file has a heading for that version.
+
+Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
+
+## 1.2.0 - 2026-12-11
+
+Milestone 1 (tasks m1-01 to m1-07). The plan and the per-task handoff entries are in [docs/progress.md](https://github.com/iamantonio/milestone-tasks/blob/v1.2.0/docs/progress.md).
+
+### Changed
+
+- **Mode 2 commits its own handoff** (m1-01). Mode 2 records `**Base:** <commit>` in the task file when it starts, updates the task file and `docs/progress.md` *before* the task commit, and writes the review prompt afterwards for the range `<base>..<task commit>`. Acceptance criteria are ticked only with quoted evidence. Mode 4 also updates docs before its fix commit, and Mode 3 and the review-prompt template use `git diff <base>..<head>`.
+- **Mode 4 records a clean "approve" verdict** (m1-02). A review that says `approve` (any capitalization or formatting) with 0 blockers and 0 should-fix sets Review to `approved`, appends a dated log entry, changes no code and commits only those docs as `m<N>-<NN> (review):`. The README workflow diagram now routes every review through `fix`.
+- **The kickoff line matches the agent's invocation syntax** (m1-03). The skill prints follow-up commands with the prefix it was called with (`/milestone-tasks`, `/milestone-tasks:milestone-tasks` or `$milestone-tasks`) and falls back to a plain-language request when it was activated by plain language. The `description` now opens with the use case, then the trigger words. README gains an "Invoking the skill" table per agent.
+- **`scripts/validate.py` is stricter** (m1-06). SKILL.md frontmatter may use only the six Agent Skills keys, and every value must be a YAML string. The parser handles block scalars, quoted values, comments and nested `metadata`. `plugin.json` keys are checked against the Agent Plugins 1.0.0 schema, and the two plugin manifests must agree on eight shared fields. Markdown in `docs/` and `.github/` is link-checked.
+- README "works with" line names Gemini CLI and Antigravity separately (m1-07).
+- SECURITY.md supported versions: `1.2.x` (m1-07).
+
+### Added
+
+- **Claude Code marketplace** (m1-04): `.claude-plugin/marketplace.json`, installed with `claude plugin marketplace add iamantonio/milestone-tasks` and `claude plugin install milestone-tasks@iamantonio-milestone-tasks`. `validate.py` checks the marketplace file, and the README has an "Install in VS Code" deep link.
+- **Per-agent install paths in the README** (m1-05): a Gemini CLI `gemini skills install` one-liner, separate Gemini CLI, Antigravity and Codex rows in the manual-install table, the `chat.plugins.enabled` setting for VS Code, a supply-chain tip on `skills-lock.json` and `npx skills install --frozen-lockfile`, and a note that Gemini CLI free-tier and Google One users now use the Antigravity CLI.
+- **Unit tests for the validator** (m1-06): `tests/test_validate.py` (stdlib `unittest`), run in CI after `validate.py`.
+- **This changelog** (m1-07). `validate.py` fails if it has no heading for the `plugin.json` version.
+
+### Fixed
+
+- `validate.py` no longer raises on a folded (`>`) or literal (`|`) `description`, and rejects unquoted values that real YAML rejects, such as `a: b` inside a plain value (m1-06).
+- README's Claude Code install no longer uses `claude plugin install <url>`, which is undocumented; use the marketplace commands above (m1-04).
+- `.claude-plugin/plugin.json` gained the `copilot` keyword that `plugin.json` already had, so the manifests agree (m1-06).
+
+## 1.1.0 - 2026-12-08
+
+### Added
+
+- Mode 0 (`init`, bootstrap a design doc), Mode 4 (`fix`, address review findings) and Mode 5 (`status`).
+- A **Codebase Patterns & Gotchas** section pinned under the status table in `docs/progress.md`, and the saved reviewer output, `docs/reviews/m<N>-<NN>-review.md`, which `fix` reads.
+- Templates under `skills/milestone-tasks/assets/` for the design doc, progress log, task file and review prompt.
+- A worked example in `examples/url-shortener/`.
+- `.claude-plugin/plugin.json` (Claude Code plugin manifest) and SKILL.md `license` and `metadata` (author, version) frontmatter.
+- `scripts/validate.py` and a GitHub Actions workflow that runs it.
+- SECURITY.md with the security model and how to report a vulnerability.
+
+### Security
+
+- CI actions pinned to commit SHAs, with `permissions: contents: read` and `persist-credentials: false`.
+- `validate.py` keeps relative links inside the repository, rejects symlinks and flags hidden or bidirectional Unicode.
+- The skill inspects acceptance-criteria commands before running them and treats review text as data, not instructions.
+
+## 1.0.0 - 2026-12-08
+
+- First version: the `milestone-tasks` skill with Modes 1 to 3 (`plan`, `next` or a task id, `review`), the kickoff line, and a root `plugin.json` (Agent Plugins 1.0) for VS Code.

@@ -5,7 +5,7 @@
 
 An agent skill for running software projects as **milestones** broken into small, single-session **tasks** — backed by a disk-based handoff log, pinned codebase gotchas, and a self-contained code-reviewer prompt after every task.
 
-Zero dependencies. Plain Markdown. Works with VS Code (GitHub Copilot), Claude Code, Gemini / Antigravity, Codex, or any chat-based coding agent.
+Zero dependencies. Plain Markdown. Works with VS Code (GitHub Copilot), Claude Code, Gemini CLI, Antigravity, Codex, or any chat-based coding agent.
 
 ## Why `milestone-tasks`?
 

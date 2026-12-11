@@ -6,7 +6,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 
 | Task | Title | Status | Depends on | Review |
 | --- | --- | --- | --- | --- |
-| m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | pending |
+| m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | fixes applied |
 | m1-02 | Record a clean "approve" review verdict | todo | m1-01 | — |
 | m1-03 | Agent-correct kickoff line and invocation syntax | todo | m1-02 | — |
 | m1-04 | Claude Code marketplace + install docs | todo | m1-03 | — |
@@ -47,3 +47,12 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `116`.
 - **Discoveries for next tasks:** m1-02 edits the Mode 4 Review column, which is now step 5 (docs before commit). The example review prompt now uses `git diff 7d3e0b1..a4f91c2`, and the example progress entry quotes evidence for each ticked criterion; keep both consistent when m1-02 changes the example review. README had three sentences that were false under the new order (the workflow diagram's D/E nodes and the `next` description), so they were reworded; no other README changes.
 - **Open items:** None.
+
+### 2026-12-11 — m1-01 review fixes
+- **Previous head:** 505ba0a. Review: `docs/reviews/m1-01-review.md`, verdict **approve**, 0 blockers.
+- **Fixed (should-fix 1):** README `fix` row now says it updates `docs/progress.md`, then commits.
+- **Fixed (should-fix 2):** Mode 2 step 3 only adds `**Base:**` if the task file has none, and keeps it on resume.
+- **Fixed (should-fix 3):** Mode 2 step 9 covers git without commits: `git diff <base>` plus the list of uncommitted files.
+- **Fixed (nit 4):** Mode 4 step 2 notes `git rev-parse --short HEAD` as the previous head before editing.
+- **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `116`; Mode 2 and Mode 4 step order unchanged.
+- **Deferred:** None.

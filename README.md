@@ -153,7 +153,7 @@ Here is a typical cycle across fresh sessions:
 | `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. |
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
 | `/milestone-tasks review <task-id>` | **Review** | Generates (or regenerates) a standalone, zero-context reviewer prompt for the specified task. |
-| `/milestone-tasks fix <task-id>` | **Fix** | Addresses `blocker` / `should-fix` review findings, re-verifies all acceptance criteria with fresh evidence, commits, and updates `docs/progress.md`. |
+| `/milestone-tasks fix <task-id>` | **Fix** | Addresses `blocker` / `should-fix` review findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. |
 | `/milestone-tasks status` | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Key Guardrails Built Into the Skill

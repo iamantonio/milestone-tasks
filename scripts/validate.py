@@ -18,6 +18,17 @@ HIDDEN_UNICODE_RE = re.compile(
     r"[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad\U000e0000-\U000e007f]"
 )
 EXPECTED_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+# Marketplace names Claude Code reserves (code.claude.com/docs/en/plugins/marketplace-reference,
+# "Reserved names", checked 2026-12-11). Names starting with "claudeai-" are reserved too.
+RESERVED_MARKETPLACE_NAMES = frozenset({
+    "claude-code-marketplace", "claude-code-plugins", "claude-plugins-official",
+    "anthropic-marketplace", "anthropic-plugins", "agent-skills", "anthropic-agent-skills",
+    "life-sciences", "knowledge-work-plugins", "claude-for-legal",
+    "claude-for-financial-services", "financial-services-plugins", "first-party-plugins",
+    "claude-tag-plugins", "claude-community", "claude-plugins-community", "healthcare",
+    "anthropic-plugin-directory", "claude-plugin-directory",
+    "inline", "builtin", "skills-dir", "synced", "claude-plugin-test",
+})
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, str], dict[str, str]]:
@@ -142,6 +153,66 @@ def check_repo_hygiene(errors: list[str]) -> None:
                     )
 
 
+def check_marketplace(path: Path, plugin_name: str | None, errors: list[str]) -> None:
+    """Check the Claude Code marketplace file and that it lists this plugin by its own name."""
+    rel = path.relative_to(ROOT)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        errors.append(f"{rel}: invalid JSON ({exc})")
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{rel}: top level must be a JSON object")
+        return
+
+    name = data.get("name")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        errors.append(f"{rel}: missing or invalid marketplace 'name' {name!r}")
+    elif name in RESERVED_MARKETPLACE_NAMES or name.startswith("claudeai-"):
+        errors.append(f"{rel}: marketplace name {name!r} is reserved")
+    owner = data.get("owner")
+    if not isinstance(owner, dict) or not isinstance(owner.get("name"), str) or not owner["name"].strip():
+        errors.append(f"{rel}: missing 'owner' object with a 'name'")
+
+    plugins = data.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        errors.append(f"{rel}: 'plugins' must be a non-empty list")
+        return
+    entry_names: list[str] = []
+    for i, entry in enumerate(plugins):
+        if not isinstance(entry, dict):
+            errors.append(f"{rel}: plugins[{i}] must be an object")
+            continue
+        entry_name = entry.get("name")
+        if not isinstance(entry_name, str) or not NAME_RE.match(entry_name):
+            errors.append(f"{rel}: plugins[{i}] missing or invalid 'name' {entry_name!r}")
+            continue
+        entry_names.append(entry_name)
+        source = entry.get("source")
+        if isinstance(source, str):
+            # Relative path sources must start with "./", must not use "..",
+            # and must resolve inside the repository.
+            if not source.startswith("./") or ".." in Path(source).parts:
+                errors.append(
+                    f"{rel}: plugins[{i}] source {source!r} must start with './' and not use '..'"
+                )
+                continue
+            resolved = (ROOT / source).resolve()
+            if not resolved.is_relative_to(ROOT) or not resolved.is_dir():
+                errors.append(f"{rel}: plugins[{i}] source {source!r} is not a directory in the repo")
+                continue
+            if resolved == ROOT and plugin_name and entry_name != plugin_name:
+                errors.append(
+                    f"{rel}: plugins[{i}] name ({entry_name!r}) != plugin.json name ({plugin_name!r})"
+                )
+        elif not isinstance(source, dict):
+            errors.append(f"{rel}: plugins[{i}] missing 'source'")
+    if len(entry_names) != len(set(entry_names)):
+        errors.append(f"{rel}: duplicate plugin entry names")
+    if plugin_name and plugin_name not in entry_names:
+        errors.append(f"{rel}: no plugin entry named {plugin_name!r} (the plugin.json name)")
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -190,7 +261,12 @@ def main() -> int:
         except json.JSONDecodeError as exc:
             errors.append(f".claude-plugin/plugin.json: invalid JSON ({exc})")
 
-    # 3. Validate skills/*/SKILL.md
+    # 3. Validate .claude-plugin/marketplace.json (Claude Code marketplace)
+    marketplace_path = ROOT / ".claude-plugin" / "marketplace.json"
+    if marketplace_path.exists():
+        check_marketplace(marketplace_path, plugin_name, errors)
+
+    # 4. Validate skills/*/SKILL.md
     skills_dir = ROOT / "skills"
     if not skills_dir.is_dir():
         errors.append("Missing skills/ directory")
@@ -236,7 +312,7 @@ def main() -> int:
                     f"!= plugin.json version ({plugin_version})"
                 )
 
-    # 4. Validate relative links across Markdown files
+    # 5. Validate relative links across Markdown files
     md_files = [ROOT / "README.md", ROOT / "SECURITY.md"]
     md_files.extend(sorted((ROOT / "skills").rglob("*.md")))
     if (ROOT / "examples").is_dir():
@@ -247,7 +323,7 @@ def main() -> int:
             check_links(md_file, errors)
             checked_md += 1
 
-    # 5. Validate repository hygiene (no symlinks or hidden/bidi Unicode)
+    # 6. Validate repository hygiene (no symlinks or hidden/bidi Unicode)
     check_repo_hygiene(errors)
 
     if errors:

@@ -14,7 +14,7 @@ The agent itself publishes nothing.
 
 ## Context
 - Design: [docs/improvements-research.md](../improvements-research.md), improvement **#5**.
-- The repo has no tags or releases, README.md:67 references a tag that doesn't exist, and the repo has no topics.
+- The repo has no tags or releases, and the repo has no topics. Since m1-05, the README supply-chain tip (README.md:69) clones `v1.2.0`, which doesn't exist until this task's owner-run tag step.
 - Publishing (tags, releases, topics) is outward-facing and needs the owner's explicit go-ahead. This task only prepares it.
 
 ## Scope

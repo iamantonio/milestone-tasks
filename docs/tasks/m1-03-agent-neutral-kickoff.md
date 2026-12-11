@@ -1,6 +1,7 @@
 # m1-03: Make the kickoff line and invocation syntax correct for each agent
 
-**Status:** todo
+**Status:** done
+**Base:** 24d12fd
 **Depends on:** m1-02
 
 ## Goal
@@ -32,12 +33,12 @@ Out of scope:
 - Produces: an agent-aware kickoff rule and a README invocation table.
 
 ## Acceptance criteria
-- [ ] SKILL.md "Kickoff line" tells the agent to echo the invocation form it was called with, and to fall back to the long natural-language form.
-- [ ] The README has an invocation table with rows for Claude Code standalone, Claude Code plugin, Codex and Copilot.
-- [ ] The README Codex terminal example no longer uses `/milestone-tasks`.
-- [ ] The frontmatter `description` still matches `^[^\n]{1,1024}$`, and its first sentence names the use case and the trigger words.
-- [ ] Frontmatter keys are still only from {name, description, license, compatibility, metadata, allowed-tools}.
-- [ ] `python3 scripts/validate.py` passes.
+- [x] SKILL.md "Kickoff line" tells the agent to echo the invocation form it was called with, and to fall back to the long natural-language form.
+- [x] The README has an invocation table with rows for Claude Code standalone, Claude Code plugin, Codex and Copilot.
+- [x] The README Codex terminal example no longer uses `/milestone-tasks`.
+- [x] The frontmatter `description` still matches `^[^\n]{1,1024}$`, and its first sentence names the use case and the trigger words.
+- [x] Frontmatter keys are still only from {name, description, license, compatibility, metadata, allowed-tools}.
+- [x] `python3 scripts/validate.py` passes.
 
 ## Review focus
 - No invocation syntax may be stated that isn't backed by the sources in the research report's section 6.

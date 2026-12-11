@@ -105,7 +105,7 @@ Copy [`skills/milestone-tasks/`](skills/milestone-tasks/) into your agent's skil
 
 ### Using without installing
 
-If a session runs in an environment where the skill is not installed, paste the self-contained long-form kickoff prompt instead:
+If a session runs in an environment where the skill is not installed, or you're not sure which command syntax your agent uses, paste the self-contained long-form kickoff prompt instead:
 
 ```text
 Read docs/<design>.md, docs/progress.md and docs/tasks/m1-01-<slug>.md, then do that task following its acceptance criteria. When done, update the progress log and write a code-reviewer prompt.
@@ -147,6 +147,21 @@ Here is a typical cycle across fresh sessions:
 > **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
 
 ## Commands & Modes
+
+### Invoking the skill
+
+The command prefix depends on your agent and how the skill is installed:
+
+| Install type | Invocation | Example |
+| --- | --- | --- |
+| Claude Code, standalone skill | `/milestone-tasks` | `/milestone-tasks next` |
+| Claude Code, plugin | `/milestone-tasks:milestone-tasks` | `/milestone-tasks:milestone-tasks next` |
+| Codex | `$milestone-tasks` | `$milestone-tasks next` |
+| GitHub Copilot (VS Code) | `/milestone-tasks` | `/milestone-tasks next` |
+
+The commands below are written with `/milestone-tasks`; swap in your prefix. The skill prints each kickoff line with the prefix you called it with. In any agent you can also ask in plain language (see the tip above), or paste the [long-form kickoff prompt](#using-without-installing).
+
+### Commands
 
 | Command | Mode | What it does |
 | --- | --- | --- |
@@ -208,11 +223,11 @@ The canonical templates used by the skill are bundled under [`skills/milestone-t
 If you use a CLI coding agent, each task can be kicked off in a guaranteed fresh context window with a single command:
 
 ```bash
-# Claude Code
+# Claude Code (standalone skill; with a plugin install use /milestone-tasks:milestone-tasks next)
 claude -p "/milestone-tasks next"
 
-# Codex CLI
-codex exec "/milestone-tasks next"
+# Codex CLI (Codex picks the skill from a plain-language request)
+codex exec "Use the milestone-tasks skill to start the next task."
 
 # Then run the independent review in another fresh session (pipe via stdin so large diffs stay out of process arguments):
 claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-01-review-prompt.md > docs/reviews/m1-01-review.md

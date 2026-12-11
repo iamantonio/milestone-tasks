@@ -1,6 +1,6 @@
 ---
 name: milestone-tasks
-description: Run a project as milestones broken into small tasks, each worked in its own fresh context window, with a disk-backed handoff log and a ready-to-paste code-reviewer prompt after every task. Use when the user says "/milestone-tasks", asks to initialize a design doc, plan a milestone into tasks, check milestone status, start/resume a task, write a review prompt, or fix code-review findings, and in any project that already has docs/progress.md and docs/tasks/. Do not use for one-off single-file fixes or pure questions in projects that do not use this workflow.
+description: Plan a project milestone into small tasks and run each task in its own fresh context window. Use when the user says "/milestone-tasks", "/milestone-tasks:milestone-tasks" or "$milestone-tasks", asks to plan a milestone into tasks, check milestone status, start/resume the next task or a task id like m1-03, write a review prompt, fix code-review findings, or initialize a design doc, and in any project that already has docs/progress.md and docs/tasks/. Keeps a disk-backed handoff log and writes a ready-to-paste code-reviewer prompt after every task. Do not use for one-off single-file fixes or pure questions in projects that do not use this workflow.
 license: MIT
 metadata:
   author: Tony Vargas
@@ -105,13 +105,15 @@ Read-only snapshot — never triggers the fresh-context refusal and never modifi
 
 ## Kickoff line
 
-What the user pastes into a new session to run a task:
+What the user pastes into a new session to run a task. The command syntax depends on the agent and how the skill is installed, so print the kickoff line with the same invocation prefix you were called with:
 
-```text
-/milestone-tasks m<N>-<NN>
-```
+| Called as | Kickoff line |
+| --- | --- |
+| `/milestone-tasks ...` (Claude Code standalone skill, GitHub Copilot) | `/milestone-tasks m<N>-<NN>` |
+| `/milestone-tasks:milestone-tasks ...` (Claude Code plugin) | `/milestone-tasks:milestone-tasks m<N>-<NN>` |
+| `$milestone-tasks ...` (Codex) | `$milestone-tasks m<N>-<NN>` |
 
-When the skill isn't installed where the new session runs, use the long form instead:
+Every other command this skill tells the user to run (`plan`, `fix`, `status`) takes the same prefix. If you were activated by a natural-language request, or can't tell which prefix was used, print the long form instead. It works in any agent, and also where the skill isn't installed:
 
 ```text
 Read docs/<design>.md, docs/progress.md and docs/tasks/m<N>-<NN>-<slug>.md, then do that task following its acceptance criteria. When done, update the progress log and write a code-reviewer prompt.

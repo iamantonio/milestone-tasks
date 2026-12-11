@@ -8,7 +8,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | --- | --- | --- | --- | --- |
 | m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | fixes applied |
 | m1-02 | Record a clean "approve" review verdict | done | m1-01 | fixes applied |
-| m1-03 | Agent-correct kickoff line and invocation syntax | todo | m1-02 | — |
+| m1-03 | Agent-correct kickoff line and invocation syntax | done | m1-02 | pending |
 | m1-04 | Claude Code marketplace + install docs | todo | m1-03 | — |
 | m1-05 | README per-agent paths and prerequisites | todo | m1-04 | — |
 | m1-06 | Harden validate.py + unit tests | todo | m1-04 | — |
@@ -23,6 +23,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - Publishing (tags, releases, GitHub topics, marketplace submissions) needs the owner's explicit go-ahead. Tasks only prepare it.
 - Planning happened on `claude/quirky-volta-jiehdg`; m1-01 was built on `claude/project-thread-kxb8fi` on top of it. Check the open PR's branch before starting the next task.
 - Mode 4 now has a clean-approval branch at step 3, so its fix steps are 4–8 (docs update is step 6, commit step 7). Any `approve` (any capitalization or formatting, e.g. `**Approve.**`) with 0 blockers and 0 should-fix takes it; `approve once the blockers are fixed` never does.
+- Invocation syntax differs by agent: `/milestone-tasks` (Claude Code standalone, Copilot), `/milestone-tasks:milestone-tasks` (Claude Code plugin), `$milestone-tasks` (Codex). SKILL.md and README still write commands as `/milestone-tasks ...`; the Kickoff line section tells the agent to echo its own prefix. Only state syntax backed by research section 6 sources; `codex exec` with `$` is unverified, so README uses plain language there.
 - Mode 2 and Mode 4 now update docs *before* committing, and the review prompt is written after the commit for `<base>..<task commit>`. Record `**Base:**` in the task file when starting.
 
 ## Log
@@ -79,3 +80,18 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - **Fixed (nit 5):** Quick Start step 4 says the approval's doc update is committed on its own.
 - **Acceptance re-run:** dry run repeated on a fresh copy of the example (Review `pending`, approval entry removed, Mode 4 with `m1-01-review.md`, whose `**Approve.**` now matches step 3 explicitly) → `diff -r` shows no differences; `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `122`.
 - **Deferred:** None.
+
+### 2026-12-11 — m1-03: Agent-correct kickoff line and invocation syntax
+- **Base:** 24d12fd
+- **Built:** SKILL.md "Kickoff line" now has a table mapping the prefix the skill was called with (`/milestone-tasks`, `/milestone-tasks:milestone-tasks`, `$milestone-tasks`) to the kickoff line, says `plan`/`fix`/`status` lines use the same prefix, and falls back to the long natural-language form when activated by plain language or when the prefix is unknown. The `description` now opens with the use case, then the trigger words (all three invocation forms plus the earlier phrases); the "disk-backed handoff log / review prompt" detail moved after them. README "Commands & Modes" gains an "Invoking the skill" table (Claude Code standalone, Claude Code plugin, Codex, GitHub Copilot) and the existing table sits under "Commands". The terminal tip notes the plugin form for `claude -p` and replaces `codex exec "/milestone-tasks next"` with a plain-language request. "Using without installing" also points there when you don't know your agent's syntax.
+- **Sources re-checked (2026-12-11):** code.claude.com/docs/en/skills (`/skill-name`; plugin skills "as `/plugin-name:skill-name`"); developers.openai.com/codex/skills, redirected to learn.chatgpt.com/docs/build-skills (`/skills` or `$` to mention a skill; implicit invocation from the description; "Front-load the key use case and trigger words"); code.visualstudio.com/docs/copilot/customization/agent-skills ("Skills can appear as slash commands in chat"). None of them documents `$skill` inside `codex exec`, hence the plain-language example.
+- **Files changed:** `skills/milestone-tasks/SKILL.md`, `README.md`, `docs/tasks/m1-03-agent-neutral-kickoff.md`, `docs/progress.md`.
+- **Acceptance:**
+  - Kickoff rule: `awk '/^## Kickoff line/,/^## Starting/' SKILL.md` shows "print the kickoff line with the same invocation prefix you were called with" and "If you were activated by a natural-language request, or can't tell which prefix was used, print the long form instead."
+  - README table: `grep -n 'Install type' -A5 README.md` → rows `Claude Code, standalone skill`, `Claude Code, plugin`, `Codex`, `GitHub Copilot (VS Code)`.
+  - Codex example: `grep -n 'codex exec' README.md` → `230:codex exec "Use the milestone-tasks skill to start the next task."`; no `/milestone-tasks` in it.
+  - Description: Python `re.fullmatch(r'[^\n]{1,1024}', d)` → `True`, length 654; its first sentence "Plan a project milestone into small tasks and run each task in its own fresh context window." names the use case and the next sentence starts with the trigger words. Every Tip phrase's counterpart is still present (`plan a milestone into tasks`, `check milestone status`, `start/resume the next task`, `m1-03`, `fix code-review findings`, `docs/progress.md and docs/tasks/` → all `True`). `yaml.safe_load` parses it.
+  - Keys: frontmatter keys → `['name', 'description', 'license', 'metadata']`.
+  - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `124`.
+- **Discoveries for next tasks:** The task file's line refs were stale after m1-01/m1-02 (kickoff section is SKILL.md:106, Tip is README:147, terminal block README:205-221 before this change). m1-04 changes the plugin install command; the plugin row of the new invocation table should stay as is. m1-05 edits the install sections, which now sit above an "Invoking the skill" subsection that links to `#using-without-installing`; keep that heading name or update the link. The first sentence of the first criterion assumes the agent can see its own invocation; where it can't, the long form is the fallback.
+- **Open items:** Not verified live in each agent (no Codex/Copilot here); the research's suggested check is `$milestone-tasks status` in Codex and `/milestone-tasks:milestone-tasks status` with the Claude plugin.

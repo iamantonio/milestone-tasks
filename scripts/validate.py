@@ -47,7 +47,7 @@ SHARED_MANIFEST_FIELDS = (
 )
 
 # Markdown that is link-checked: these files plus every *.md under these folders.
-LINK_SCAN_FILES = ("README.md", "SECURITY.md")
+LINK_SCAN_FILES = ("README.md", "SECURITY.md", "CHANGELOG.md")
 LINK_SCAN_DIRS = ("skills", "examples", "docs", ".github")
 
 # Marketplace names Claude Code reserves (code.claude.com/docs/en/plugins/marketplace-reference,
@@ -671,6 +671,20 @@ def check_skill(skill_dir: Path, root: Path, plugin_version: str | None, errors:
                 )
 
 
+def check_changelog(root: Path, plugin_version: str | None, errors: list[str]) -> None:
+    """CHANGELOG.md must have a `## <version>` heading for the plugin.json version."""
+    path = root / "CHANGELOG.md"
+    if not path.exists():
+        errors.append("Missing CHANGELOG.md")
+        return
+    if plugin_version is None:
+        return  # plugin.json's own checks already report the missing or bad version
+    # "## 1.2.0", "## 1.2.0 - <date>" or Keep a Changelog's "## [1.2.0] - <date>"
+    heading = re.compile(rf"^## \[?{re.escape(plugin_version)}\]?(?:\s|$)")
+    if not any(heading.match(line) for line in path.read_text(encoding="utf-8").splitlines()):
+        errors.append(f"CHANGELOG.md has no '## {plugin_version}' heading for the plugin.json version")
+
+
 def markdown_files(root: Path) -> list[Path]:
     files = [root / name for name in LINK_SCAN_FILES if (root / name).exists()]
     for folder in LINK_SCAN_DIRS:
@@ -718,12 +732,15 @@ def validate(root: Path = ROOT) -> tuple[list[str], int]:
         for skill_dir in skill_dirs:
             check_skill(skill_dir, root, plugin_version, errors)
 
-    # 5. Relative links across Markdown files
+    # 5. CHANGELOG.md covers the plugin.json version
+    check_changelog(root, plugin_version, errors)
+
+    # 6. Relative links across Markdown files
     md_files = markdown_files(root)
     for md_file in md_files:
         check_links(md_file, root, errors)
 
-    # 6. Repository hygiene (no symlinks or hidden/bidi Unicode)
+    # 7. Repository hygiene (no symlinks or hidden/bidi Unicode)
     check_repo_hygiene(root, errors)
 
     return errors, len(md_files)

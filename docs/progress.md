@@ -12,10 +12,10 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-04 | Claude Code marketplace + install docs | done | m1-03 | fixes applied |
 | m1-05 | README per-agent paths and prerequisites | done | m1-04 | fixes applied |
 | m1-06 | Harden validate.py + unit tests | done | m1-04 | fixes applied |
-| m1-07 | v1.2.0 release prep (owner publishes) | todo | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | — |
+| m1-07 | v1.2.0 release prep (owner publishes) | done | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | pending |
 
 ## Codebase Patterns & Gotchas
-- Validate with `python3 scripts/validate.py` (stdlib only; must exit 0). It enforces version and name agreement across `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version`, so bump all of them together.
+- Validate with `python3 scripts/validate.py` (stdlib only; must exit 0). It enforces version and name agreement across `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version`, so bump all of them together. It also fails unless `CHANGELOG.md` has a `## <version>` heading (optionally `## [<version>]`) for the `plugin.json` version, so add the changelog section in the same change.
 - The repo is zero-dependency: no `pip` or npm dependencies in the shipped skill or in `scripts/`.
 - SKILL.md frontmatter may use only the Agent Skills spec keys: `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`. Other keys break claude.ai upload and `package_skill.py`.
 - The hygiene check scans every file for hidden or bidirectional Unicode and control characters. Em dashes are fine; zero-width characters are not.
@@ -180,3 +180,63 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - **Acceptance re-run:** `python3 -m unittest discover -s tests -v` → `Ran 41 tests`, `OK` (3.13 and 3.12; `OK (skipped=2)` without PyYAML); `python3 scripts/validate.py` → `Validation passed (33 markdown files checked).`, exit 0.
 - **Discoveries:** writing the escape table through an editor once turned `\u2028`/`\u2029` into the raw characters, and the hygiene check didn't catch them because U+2028/U+2029 aren't in `HIDDEN_UNICODE_RE`. Fixed here; adding them to the hygiene check is a candidate for m2.
 - **Deferred:** None.
+
+### 2026-12-11 — m1-07: v1.2.0 release prep
+- **Base:** 83a21b4
+- **Built:** Version `1.2.0` in `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version` (still quoted). `.claude-plugin/marketplace.json` carries no version, so it is unchanged. New `CHANGELOG.md` with 1.2.0 (m1-01 to m1-07, grouped Changed/Added/Fixed), 1.1.0 and 1.0.0 entries; 1.0.0 and 1.1.0 were never tagged, so their dates are the commits that set the version (83364c3 and 71818c8, both 2026-12-08), and 1.1.0 also lists the security hardening in 2cd234f, which shipped under 1.1.0. SECURITY.md supports `1.2.x` only (`< 1.2.0` unsupported, since no 1.1.x was ever released). README.md:8 now says "Gemini CLI, Antigravity" (m1-05 review nit 3). `validate.py` gains `check_changelog()`: `CHANGELOG.md` must exist and have a `## <version>` or `## [<version>]` heading for the `plugin.json` version; `CHANGELOG.md` is also link-checked. 7 new tests in `ChangelogTests`; the test fixture repo now writes a `CHANGELOG.md`.
+- **Files changed:** `CHANGELOG.md` (new), `plugin.json`, `.claude-plugin/plugin.json`, `skills/milestone-tasks/SKILL.md`, `SECURITY.md`, `README.md`, `scripts/validate.py`, `tests/test_validate.py`, `docs/tasks/m1-07-release-prep.md`, `docs/progress.md`.
+- **Acceptance:**
+  - Versions: `grep -rn '"version"\|version:' plugin.json .claude-plugin/ skills/milestone-tasks/SKILL.md` → `plugin.json:4: "version": "1.2.0"`, `.claude-plugin/plugin.json:3: "version": "1.2.0"`, `SKILL.md:7: version: "1.2.0"`. `python3 scripts/validate.py` → `Validation passed (36 markdown files checked).`, exit 0. `claude plugin validate .` (throwaway HOME) → `√ Validation passed`; a local marketplace install in a throwaway HOME → `claude plugin list` shows `Version: 1.2.0`.
+  - Changelog: `## 1.2.0 - 2026-12-11` names each of m1-01 to m1-06 (and m1-07), checked against `git log --format='%h %s' 187e3e0^..83a21b4` and the progress entries above. Renaming that heading to `## 1.2.0-draft` on a temp copy → `CHANGELOG.md has no '## 1.2.0' heading for the plugin.json version`, exit 1.
+  - SECURITY.md: the table rows are `| \`1.2.x\` | Yes |` and `| \`< 1.2.0\` | No |`.
+  - Owner-run commands: listed below, each in its own code block.
+  - Nothing published: `git tag` → empty; `git ls-remote --tags origin` → empty (run after the task commit).
+  - `python3 -m unittest discover -s tests -v` → `Ran 48 tests`, `OK`. `wc -l skills/milestone-tasks/SKILL.md` → `124`.
+- **Owner-run publish steps** (not run by the agent; run them after the m1-07 PR is merged). Pull the merged `main` first:
+
+  ```bash
+  git checkout main && git pull --ff-only origin main && grep '"version"' plugin.json
+  ```
+
+  1. Tag `v1.2.0` on the merged `main` (annotated):
+
+     ```bash
+     git tag -a v1.2.0 -m "milestone-tasks 1.2.0"
+     ```
+
+  2. Push the tag:
+
+     ```bash
+     git push origin v1.2.0
+     ```
+
+  3. Verify the tag the README clones exists:
+
+     ```bash
+     git ls-remote --tags origin v1.2.0
+     ```
+
+  4. Create the GitHub release from the tag, with the 1.2.0 changelog section as its notes:
+
+     ```bash
+     awk '/^## 1\.2\.0/{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/v1.2.0-notes.md && gh release create v1.2.0 --verify-tag --title "v1.2.0" --notes-file /tmp/v1.2.0-notes.md
+     ```
+
+  5. Set the repository topics (`PUT` replaces the whole list; the repo has none today):
+
+     ```bash
+     gh api -X PUT repos/iamantonio/milestone-tasks/topics -f 'names[]=agent-skills' -f 'names[]=claude-code-plugin' -f 'names[]=github-copilot' -f 'names[]=codex' -f 'names[]=ai-coding-agent' -f 'names[]=code-review' -f 'names[]=spec-driven-development'
+     ```
+
+  6. Check them: `gh api repos/iamantonio/milestone-tasks --jq .topics`.
+- **Discoveries for next tasks:** README's repository tree lists `SECURITY.md` but not `CHANGELOG.md`; it was outside this task's Scope (README.md:8 only). If the release is cut on a later day, change the `## 1.2.0 - 2026-12-11` date in the same commit before tagging. The 1.2.0 intro links to `blob/v1.2.0/docs/progress.md`, which resolves once the tag is pushed (an absolute link, so it also works in the release notes).
+- **Open items:** the owner-run steps above; plugin-directory or other marketplace submissions are not part of this task.
+
+### 2026-12-11 — Milestone 1 complete
+- **What works now:** Mode 2 commits its own handoff with a recorded base and evidence-ticked criteria; Mode 4 records a clean approval; kickoff lines follow the agent's invocation syntax; the plugin installs from a Claude Code marketplace and the README documents per-agent paths; `validate.py` is strict, unit-tested and checks the changelog; the tree is versioned 1.2.0 with a changelog.
+- **Carried forward to m2:**
+  - Deferred improvements from planning: #6 behavioral evals, #9 `claude plugin validate` and `skills-ref` in CI, #10 offer a subagent review, #12 `scripts/status.py`.
+  - Add U+2028 and U+2029 (line and paragraph separators) to `validate.py`'s `HIDDEN_UNICODE_RE`; found during the m1-06 fixes, not implemented.
+  - README repository tree: add `CHANGELOG.md`.
+- **Unresolved review findings:** none so far; the m1-07 review is pending. Deferred nit: m1-03 nit 3's optional description trim.
+- **Publishing:** the v1.2.0 tag, release and topics wait for the owner (m1-07 entry above).

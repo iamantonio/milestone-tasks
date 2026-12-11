@@ -4,7 +4,7 @@ description: Plan a project milestone into small tasks and run each task in its 
 license: MIT
 metadata:
   author: Tony Vargas
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # milestone-tasks

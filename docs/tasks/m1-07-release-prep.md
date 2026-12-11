@@ -1,6 +1,7 @@
 # m1-07: Prepare the v1.2.0 release (changelog, version bump, owner-run publish steps)
 
-**Status:** todo
+**Status:** done
+**Base:** 83a21b4
 **Depends on:** m1-01, m1-02, m1-03, m1-04, m1-05, m1-06
 
 ## Goal
@@ -34,16 +35,16 @@ Out of scope:
 - Produces: a release-ready tree and an owner checklist.
 
 ## Acceptance criteria
-- [ ] All version fields read `1.2.0`, and `python3 scripts/validate.py` passes (it already enforces agreement between the manifests and SKILL.md).
-- [ ] `CHANGELOG.md` has a `## 1.2.0` section that lists every m1 change.
-- [ ] SECURITY.md lists `1.2.x` as supported.
-- [ ] The progress log entry contains the exact owner-run commands, each in its own code block:
+- [x] All version fields read `1.2.0`, and `python3 scripts/validate.py` passes (it already enforces agreement between the manifests and SKILL.md).
+- [x] `CHANGELOG.md` has a `## 1.2.0` section that lists every m1 change.
+- [x] SECURITY.md lists `1.2.x` as supported.
+- [x] The progress log entry contains the exact owner-run commands, each in its own code block:
   - tag `v1.2.0`;
   - push the tag;
   - create the release;
   - verify the tag the README clones exists: `git ls-remote --tags origin v1.2.0` (after pushing it);
   - set the topics `agent-skills`, `claude-code-plugin`, `github-copilot`, `codex`, `ai-coding-agent`, `code-review` and `spec-driven-development` via `gh api -X PUT repos/iamantonio/milestone-tasks/topics`.
-- [ ] No tag, release or topic change was made by the agent. Confirm with `git tag` and `git ls-remote --tags origin`.
+- [x] No tag, release or topic change was made by the agent. Confirm with `git tag` and `git ls-remote --tags origin`.
 
 ## Review focus
 - Versions must stay consistent across all manifests.

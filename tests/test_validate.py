@@ -56,6 +56,7 @@ metadata:
 
 See [the guide](../../docs/guide.md).
 """
+CHANGELOG_MD = "# Changelog\n\n## 1.0.0 - 2026-01-01\n\n- First version. See the [README](README.md).\n"
 
 
 def frontmatter(body: str) -> str:
@@ -74,6 +75,7 @@ class RepoTestCase(unittest.TestCase):
         self.write("skills/demo/SKILL.md", SKILL_MD)
         self.write("README.md", "# Demo\n\nSee [the guide](docs/guide.md).\n")
         self.write("docs/guide.md", "# Guide\n\nBack to the [README](../README.md).\n")
+        self.write("CHANGELOG.md", CHANGELOG_MD)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -313,6 +315,36 @@ class MarketplaceTests(RepoTestCase):
         data = dict(MARKETPLACE_JSON, name="claude-plugins-official")
         self.write_json(".claude-plugin/marketplace.json", data)
         self.assertOneError(".claude-plugin/marketplace.json:2:", "is reserved")
+
+
+class ChangelogTests(RepoTestCase):
+    def test_missing_changelog_is_rejected(self) -> None:
+        (self.root / "CHANGELOG.md").unlink()
+        self.assertOneError("Missing CHANGELOG.md")
+
+    def test_changelog_without_the_plugin_version_is_rejected(self) -> None:
+        self.write("CHANGELOG.md", CHANGELOG_MD.replace("## 1.0.0", "## 0.9.0"))
+        self.assertOneError("CHANGELOG.md has no '## 1.0.0' heading")
+
+    def test_version_mentioned_only_in_text_is_rejected(self) -> None:
+        self.write("CHANGELOG.md", "# Changelog\n\n## Unreleased\n\n- Prepares 1.0.0.\n### 1.0.0\n")
+        self.assertOneError("CHANGELOG.md has no '## 1.0.0' heading")
+
+    def test_version_prefix_is_not_a_match(self) -> None:
+        self.write("CHANGELOG.md", CHANGELOG_MD.replace("## 1.0.0", "## 1.0.01"))
+        self.assertOneError("CHANGELOG.md has no '## 1.0.0' heading")
+
+    def test_keep_a_changelog_brackets_are_accepted(self) -> None:
+        self.write("CHANGELOG.md", CHANGELOG_MD.replace("## 1.0.0", "## [1.0.0]"))
+        self.assertValid()
+
+    def test_bare_version_heading_is_accepted(self) -> None:
+        self.write("CHANGELOG.md", "# Changelog\n\n## 1.0.0\n")
+        self.assertValid()
+
+    def test_broken_link_in_changelog_is_rejected(self) -> None:
+        self.write("CHANGELOG.md", CHANGELOG_MD.replace("README.md", "NOPE.md"))
+        self.assertOneError("CHANGELOG.md:", "broken link -> NOPE.md")
 
 
 class LinkTests(RepoTestCase):

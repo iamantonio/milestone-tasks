@@ -10,7 +10,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-02 | Record a clean "approve" review verdict | done | m1-01 | fixes applied |
 | m1-03 | Agent-correct kickoff line and invocation syntax | done | m1-02 | fixes applied |
 | m1-04 | Claude Code marketplace + install docs | done | m1-03 | fixes applied |
-| m1-05 | README per-agent paths and prerequisites | done | m1-04 | pending |
+| m1-05 | README per-agent paths and prerequisites | done | m1-04 | fixes applied |
 | m1-06 | Harden validate.py + unit tests | todo | m1-04 | — |
 | m1-07 | v1.2.0 release prep (owner publishes) | todo | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | — |
 
@@ -144,3 +144,11 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0.
 - **Discoveries for next tasks:** README now points at `v1.2.0`, a tag that m1-07's owner-run step creates; until then that example clone fails (m1-07 Context updated). README.md:8 (outside Installation) still says "Gemini / Antigravity"; harmless, left for a later docs pass. Antigravity also installs plugins via `agy plugin install https://github.com/<owner>/<repo>`; not added (untested, and this repo's plugin manifest format for Antigravity is unverified).
 - **Open items:** none of the README paths were exercised in a real Antigravity, Codex or VS Code install (no such clients here); they trace to the docs above.
+
+### 2026-12-11 — m1-05 review fixes
+- **Previous head:** e80a919. Review: `docs/reviews/m1-05-review.md`, verdict **approve**, 0 blockers, 1 should-fix, 3 nits.
+- **Fixed (should-fix 1):** README Gemini CLI subsection now says free-tier and Google One users were moved to the Antigravity CLI on June 18, 2026, and points them to the Antigravity row. Source: geminicli.com/docs/cli/skills banner, "Unpaid tier and Google One users: Gemini CLI was replaced by Antigravity CLI on June 18th, 2026."
+- **Fixed (nit 1):** supply-chain tip says "A project install (without `-g`)", since a global install writes no `skills-lock.json` (reviewer checked).
+- **Fixed (nit 2):** m1-07 owner checklist gains `git ls-remote --tags origin v1.2.0` to confirm the tag the README clones.
+- **Deferred (nit 3):** README.md:8 "Gemini / Antigravity" is outside m1-05's scope; m1-07 Context and Scope now allow it to fix that one line.
+- **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `grep -n 'without \`-g\`\|Antigravity CLI on June' README.md` → lines 69 and 109; manual table rows (README.md:119-121), Gemini one-liner (:106), `chat.plugins.enabled` (:43, :53), `skills-lock.json`/`--frozen-lockfile`/`v1.2.0` (:69) unchanged.

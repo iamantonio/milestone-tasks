@@ -15,6 +15,7 @@ The agent itself publishes nothing.
 ## Context
 - Design: [docs/improvements-research.md](../improvements-research.md), improvement **#5**.
 - The repo has no tags or releases, and the repo has no topics. Since m1-05, the README supply-chain tip (README.md:69) clones `v1.2.0`, which doesn't exist until this task's owner-run tag step.
+- README.md:8 still says "Gemini / Antigravity", while the Installation heading says "Gemini CLI, Antigravity" (m1-05 review nit 3). This task may change that one line to match.
 - Publishing (tags, releases, topics) is outward-facing and needs the owner's explicit go-ahead. This task only prepares it.
 
 ## Scope
@@ -22,6 +23,7 @@ May create or change:
 - `CHANGELOG.md` (new): 1.0.0, 1.1.0 and 1.2.0 entries, with 1.2.0 summarising m1-01 to m1-06.
 - `plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` (if it carries a version) and the SKILL.md `metadata.version`: set to `1.2.0`.
 - `SECURITY.md`: the supported-versions table.
+- `README.md:8`: optionally, the "works with" agent list wording only.
 - `scripts/validate.py`: optionally, check that `CHANGELOG.md` has a heading for the `plugin.json` version.
 
 Out of scope:
@@ -39,6 +41,7 @@ Out of scope:
   - tag `v1.2.0`;
   - push the tag;
   - create the release;
+  - verify the tag the README clones exists: `git ls-remote --tags origin v1.2.0` (after pushing it);
   - set the topics `agent-skills`, `claude-code-plugin`, `github-copilot`, `codex`, `ai-coding-agent`, `code-review` and `spec-driven-development` via `gh api -X PUT repos/iamantonio/milestone-tasks/topics`.
 - [ ] No tag, release or topic change was made by the agent. Confirm with `git tag` and `git ls-remote --tags origin`.
 

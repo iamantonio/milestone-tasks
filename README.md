@@ -66,7 +66,7 @@ Or install globally across all your VS Code workspaces:
 npx skills add iamantonio/milestone-tasks -a github-copilot -g
 ```
 
-> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. A project install records the source commit and a `computedHash` of the installed files in `skills-lock.json`. Commit that file, then restore exactly that version elsewhere (for example in CI) with `npx skills install --frozen-lockfile`. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.2.0 https://github.com/iamantonio/milestone-tasks.git`).
+> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. A project install (without `-g`) records the source commit and a `computedHash` of the installed files in `skills-lock.json`. Commit that file, then restore exactly that version elsewhere (for example in CI) with `npx skills install --frozen-lockfile`. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.2.0 https://github.com/iamantonio/milestone-tasks.git`).
 
 #### Option 3: Manual copy (no Node.js required)
 
@@ -106,7 +106,7 @@ Gemini CLI can install the skill straight from GitHub into `~/.gemini/skills/` (
 gemini skills install https://github.com/iamantonio/milestone-tasks.git --path skills/milestone-tasks
 ```
 
-Run `/skills list` in a session to confirm it loaded. The Antigravity CLI also reads `~/.gemini/skills/`; the Antigravity App and IDE don't, so use the manual path below for them.
+Run `/skills list` in a session to confirm it loaded. Free-tier and Google One users were moved from Gemini CLI to the Antigravity CLI on June 18, 2026; if that's you, use the Antigravity row below. The Antigravity CLI also reads `~/.gemini/skills/`; the Antigravity App and IDE don't, so use the manual path below for them.
 
 #### Manual installation
 

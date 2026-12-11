@@ -11,7 +11,7 @@ A review that approves with no blockers and no should-fix findings can be record
 - Design: [docs/improvements-research.md](../improvements-research.md), improvement **#4**.
 - The defect:
   - Only Mode 4 sets `approved` (`skills/milestone-tasks/SKILL.md:86`), and Mode 4 exists to fix findings.
-  - The example shows `approved` with no fix run (`examples/url-shortener/docs/progress.md:7`, `:29-30`).
+  - The example shows `approved` with no fix run (`examples/url-shortener/docs/progress.md:7`, `:34-35`).
 - Depends on `m1-01` because both tasks edit Mode 4 in SKILL.md.
 
 ## Scope
@@ -30,7 +30,7 @@ Out of scope:
 ## Acceptance criteria
 - [x] Mode 4 says that a verdict of `approve` with 0 blockers and 0 should-fix triggers three things: Review set to `approved`, a one-line dated log entry that names any deferred nits, no code changes, then **Stop**.
 - [x] The README `fix` row and Quick Start step 4 describe recording an approval as well as fixing findings.
-- [x] A dry read-through on a copy of the example, with the Review cell set to `pending` and m1-01-review.md as input, ends at the state shown in `examples/url-shortener/docs/progress.md:7` and `:29-30`. Report the steps followed.
+- [x] A dry read-through on a copy of the example, with the Review cell set to `pending` and m1-01-review.md as input, ends at the state shown in `examples/url-shortener/docs/progress.md:7` and `:34-35`. Report the steps followed.
 - [x] `python3 scripts/validate.py` passes.
 
 ## Review focus

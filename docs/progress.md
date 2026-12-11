@@ -7,7 +7,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | Task | Title | Status | Depends on | Review |
 | --- | --- | --- | --- | --- |
 | m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | fixes applied |
-| m1-02 | Record a clean "approve" review verdict | done | m1-01 | pending |
+| m1-02 | Record a clean "approve" review verdict | done | m1-01 | fixes applied |
 | m1-03 | Agent-correct kickoff line and invocation syntax | todo | m1-02 | — |
 | m1-04 | Claude Code marketplace + install docs | todo | m1-03 | — |
 | m1-05 | README per-agent paths and prerequisites | todo | m1-04 | — |
@@ -22,7 +22,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - Tasks run in sequence. Most of them edit `SKILL.md` or `README.md`, so the dependency order also prevents edit conflicts.
 - Publishing (tags, releases, GitHub topics, marketplace submissions) needs the owner's explicit go-ahead. Tasks only prepare it.
 - Planning happened on `claude/quirky-volta-jiehdg`; m1-01 was built on `claude/project-thread-kxb8fi` on top of it. Check the open PR's branch before starting the next task.
-- Mode 4 now has a clean-approval branch at step 3, so its fix steps are 4–8 (docs update is step 6, commit step 7). Only an exact `approve` with 0 blockers and 0 should-fix takes it.
+- Mode 4 now has a clean-approval branch at step 3, so its fix steps are 4–8 (docs update is step 6, commit step 7). Any `approve` (any capitalization or formatting, e.g. `**Approve.**`) with 0 blockers and 0 should-fix takes it; `approve once the blockers are fixed` never does.
 - Mode 2 and Mode 4 now update docs *before* committing, and the review prompt is written after the commit for `<base>..<task commit>`. Record `**Base:**` in the task file when starting.
 
 ## Log
@@ -69,3 +69,13 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `122`.
 - **Discoveries for next tasks:** The README workflow diagram still draws "Approved + more tasks" straight from the review back to `next`, skipping the `fix` run that now records the approval. It was out of this task's scope; m1-05 (README) can redraw it. Mode 4 step numbers shifted by one (see Patterns).
 - **Open items:** None.
+
+### 2026-12-11 — m1-02 review fixes
+- **Previous head:** c8995f5. Review: `docs/reviews/m1-02-review.md`, verdict **approve**, 0 blockers.
+- **Fixed (should-fix 1):** Mode 4 step 3 accepts `approve` in any capitalization or formatting (e.g. `**Approve.**`), still excluding `approve once the blockers are fixed`. Patterns line mirrors it.
+- **Fixed (should-fix 2):** README workflow diagram now routes every review through `fix` ("fix findings or record approval"), with "Blockers fixed" back to review and "Approved + more tasks" / "Milestone complete" out of `fix`. m1-05's scope excludes the diagram, so it was fixed here.
+- **Fixed (nit 3):** task file line refs `:29-30` → `:34-35`.
+- **Fixed (nit 4):** Mode 4 step 6 sets Review to `pending` when a blocker was fixed and a re-review is requested, so `status` still lists it.
+- **Fixed (nit 5):** Quick Start step 4 says the approval's doc update is committed on its own.
+- **Acceptance re-run:** dry run repeated on a fresh copy of the example (Review `pending`, approval entry removed, Mode 4 with `m1-01-review.md`, whose `**Approve.**` now matches step 3 explicitly) → `diff -r` shows no differences; `python3 scripts/validate.py` → `Validation passed (15 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `122`.
+- **Deferred:** None.

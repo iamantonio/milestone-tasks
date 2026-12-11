@@ -21,3 +21,5 @@ jobs:
           python-version: "3.12"
       - name: Validate manifests, SKILL.md frontmatter, and Markdown links
         run: python3 scripts/validate.py
+      - name: Unit-test the validator
+        run: python3 -m unittest discover -s tests -v

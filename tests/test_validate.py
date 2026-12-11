@@ -1,0 +1,352 @@
+"""Unit tests for scripts/validate.py (stdlib unittest only).
+
+Run: python3 -m unittest discover -s tests -v
+
+Each test builds a small, valid repository in a temporary directory, breaks one
+thing, and checks the error. The fixture repository is written from this file
+instead of being committed under tests/fixtures/, so no extra SKILL.md or
+plugin manifests sit in the repo for skill installers to discover.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+
+import validate  # noqa: E402
+
+try:
+    import yaml  # optional: only used to cross-check the parser when present
+except ImportError:  # pragma: no cover
+    yaml = None
+
+DESCRIPTION = "Demo plugin used by the validator tests."
+PLUGIN_JSON = {
+    "$schema": validate.EXPECTED_SCHEMA,
+    "name": "demo",
+    "version": "1.0.0",
+    "description": DESCRIPTION,
+    "author": {"name": "Test Author", "url": "https://example.com"},
+    "license": "MIT",
+    "keywords": ["agent-skills", "demo"],
+}
+CLAUDE_PLUGIN_JSON = {k: v for k, v in PLUGIN_JSON.items() if k != "$schema"}
+MARKETPLACE_JSON = {
+    "name": "test-demo",
+    "owner": {"name": "Test Author"},
+    "plugins": [{"name": "demo", "source": "./", "description": DESCRIPTION}],
+}
+SKILL_MD = """---
+name: demo
+description: "Demo skill. Use when testing quoted values like 'a: b' and the validator."
+license: MIT
+metadata:
+  author: Test Author
+  version: "1.0.0"
+---
+
+# demo
+
+See [the guide](../../docs/guide.md).
+"""
+
+
+def frontmatter(body: str) -> str:
+    return f"---\n{body}---\n\n# demo\n"
+
+
+class RepoTestCase(unittest.TestCase):
+    """Builds a valid repository in a temp dir; tests then break one thing."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self.write_json("plugin.json", PLUGIN_JSON)
+        self.write_json(".claude-plugin/plugin.json", CLAUDE_PLUGIN_JSON)
+        self.write_json(".claude-plugin/marketplace.json", MARKETPLACE_JSON)
+        self.write("skills/demo/SKILL.md", SKILL_MD)
+        self.write("README.md", "# Demo\n\nSee [the guide](docs/guide.md).\n")
+        self.write("docs/guide.md", "# Guide\n\nBack to the [README](../README.md).\n")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write(self, rel_path: str, text: str) -> None:
+        path = self.root / rel_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def write_json(self, rel_path: str, data: dict) -> None:
+        self.write(rel_path, json.dumps(data, indent=2) + "\n")
+
+    def update_json(self, rel_path: str, **changes: object) -> None:
+        data = json.loads((self.root / rel_path).read_text(encoding="utf-8"))
+        data.update(changes)
+        self.write_json(rel_path, data)
+
+    def update_both(self, **changes: object) -> None:
+        """Change a field in both manifests, so only the check under test fires."""
+        self.update_json("plugin.json", **changes)
+        self.update_json(".claude-plugin/plugin.json", **changes)
+
+    def errors(self) -> list[str]:
+        return validate.validate(self.root)[0]
+
+    def assertValid(self) -> None:
+        self.assertEqual(self.errors(), [])
+
+    def assertOneError(self, *fragments: str) -> str:
+        errors = self.errors()
+        self.assertEqual(len(errors), 1, errors)
+        for fragment in fragments:
+            self.assertIn(fragment, errors[0])
+        return errors[0]
+
+
+class FixtureTests(RepoTestCase):
+    def test_fixture_repo_is_valid(self) -> None:
+        self.assertValid()
+
+
+class FrontmatterTests(RepoTestCase):
+    def skill(self, body: str) -> None:
+        self.write("skills/demo/SKILL.md", frontmatter(body))
+
+    def test_folded_description_is_accepted(self) -> None:
+        self.skill("name: demo\ndescription: >\n  Folded text that\n  spans two lines.\n")
+        self.assertValid()
+        fields = validate.parse_frontmatter(frontmatter("description: >\n  Folded text that\n  spans two lines.\n"))
+        self.assertEqual(fields["description"].value, "Folded text that spans two lines.\n")
+
+    def test_literal_description_is_accepted(self) -> None:
+        self.skill("name: demo\ndescription: |-\n  Line one.\n  Line two: with a colon.\n")
+        self.assertValid()
+        fields = validate.parse_frontmatter(frontmatter("description: |-\n  Line one.\n  Line two: with a colon.\n"))
+        self.assertEqual(fields["description"].value, "Line one.\nLine two: with a colon.")
+
+    def test_unknown_key_is_rejected(self) -> None:
+        self.skill("name: demo\ndescription: Demo.\nargument-hint: <task id>\n")
+        self.assertOneError("skills/demo/SKILL.md:4:", "unknown frontmatter key 'argument-hint'")
+
+    def test_non_string_metadata_value_is_rejected(self) -> None:
+        self.skill("name: demo\ndescription: Demo.\nmetadata:\n  author: Test\n  version: 1.1\n")
+        self.assertOneError("skills/demo/SKILL.md:6:", "metadata.version", "not a string")
+
+    def test_nested_metadata_value_is_rejected(self) -> None:
+        self.skill("name: demo\ndescription: Demo.\nmetadata:\n  tags:\n    - a\n")
+        self.assertOneError("skills/demo/SKILL.md:5:", "metadata.tags must be a string")
+
+    def test_quoted_metadata_value_is_accepted(self) -> None:
+        self.skill('name: demo\ndescription: Demo.\nmetadata:\n  version: "1.0.0"\n  stable: "true"\n')
+        self.assertValid()
+
+    def test_compatibility_over_500_characters_is_rejected(self) -> None:
+        self.skill(f"name: demo\ndescription: Demo.\ncompatibility: {'x' * 501}\n")
+        self.assertOneError("skills/demo/SKILL.md:4:", "compatibility length 501 > 500")
+
+    def test_compatibility_of_500_characters_is_accepted(self) -> None:
+        self.skill(f"name: demo\ndescription: Demo.\ncompatibility: {'x' * 500}\n")
+        self.assertValid()
+
+    def test_quoted_value_with_colon_parses(self) -> None:
+        fields = validate.parse_frontmatter(
+            frontmatter("description: \"Use it: like this\"\nlicense: 'it''s: MIT'\nname: demo # comment\n")
+        )
+        self.assertEqual(fields["description"].value, "Use it: like this")
+        self.assertEqual(fields["license"].value, "it's: MIT")
+        self.assertEqual(fields["name"].value, "demo")
+
+    def test_unquoted_colon_space_is_rejected(self) -> None:
+        self.skill("name: demo\ndescription: Use it: like this\n")
+        self.assertOneError("skills/demo/SKILL.md:3:", "unquoted value contains ': '")
+
+    def test_description_over_1024_characters_is_rejected(self) -> None:
+        self.skill(f"name: demo\ndescription: {'x' * 1025}\n")
+        self.assertOneError("skills/demo/SKILL.md:3:", "description length 1025 > 1024")
+
+    def test_missing_description_is_rejected(self) -> None:
+        self.skill("name: demo\n")
+        self.assertOneError("skills/demo/SKILL.md", "missing frontmatter 'description'")
+
+    def test_duplicate_key_is_rejected(self) -> None:
+        self.skill("name: demo\ndescription: One.\ndescription: Two.\n")
+        self.assertOneError("skills/demo/SKILL.md:4:", "duplicate key 'description'")
+
+    def test_comment_inside_wrapped_plain_value_is_rejected(self) -> None:
+        # YAML ends a plain scalar at a comment, so a later indented line is an error.
+        for body in ("description: foo # c\n  bar\n", "description: foo\n  bar # c\n  baz\n"):
+            with self.subTest(body=body):
+                with self.assertRaises(validate.FrontmatterError):
+                    validate.parse_frontmatter(frontmatter(body))
+                if yaml is not None:
+                    with self.assertRaises(yaml.YAMLError):
+                        yaml.safe_load(body)
+
+    def test_indented_comment_line_is_not_content(self) -> None:
+        fields = validate.parse_frontmatter(frontmatter("description: foo\n  # c\n"))
+        self.assertEqual(fields["description"].value, "foo")
+
+    def test_more_yaml_integer_forms_are_not_strings(self) -> None:
+        for raw in ("0b101", "190:20:30"):
+            with self.subTest(raw=raw):
+                self.skill(f"name: demo\ndescription: Demo.\nmetadata:\n  build: {raw}\n")
+                self.assertOneError("metadata.build", "not a string")
+
+    def test_allowed_tools_list_explains_the_spec(self) -> None:
+        self.skill("name: demo\ndescription: Demo.\nallowed-tools:\n  - Read\n")
+        self.assertOneError("allowed-tools must be a string, not a list", "space-separated string")
+
+    def test_flow_metadata_mapping_has_a_clear_message(self) -> None:
+        self.skill("name: demo\ndescription: Demo.\nmetadata: {version: '1.0.0'}\n")
+        self.assertOneError("skills/demo/SKILL.md:4:", "use a block mapping")
+
+    def test_parser_matches_pyyaml(self) -> None:
+        if yaml is None:
+            self.skipTest("PyYAML not installed")
+        samples = [
+            "a: plain text\nb: 'single'\nc: \"double \\\"q\\\" and: colon\"\n",
+            "d: >\n  folded\n  lines\n\n  new paragraph\ne: |\n  literal\n    indented\n",
+            "f: >-\n  stripped\ng: |+\n  kept\n\nh: x\n",
+            "m:\n  k1: v1\n  k2: \"v: 2\"\n",
+            "p: plain that\n  continues here\n",
+            "q: has # a comment\nr: url#fragment\n",
+            "s: foo\n  # c\n",
+            "t: >\n\n  a\n  b\n",
+            "u: >\n  a\n\n    b\n",
+            "v: \"\\x41\\u00e9\\U0001F600\\e\"\n",
+        ]
+        for sample in samples:
+            with self.subTest(sample=sample):
+                ours = validate.parse_frontmatter(frontmatter(sample))
+                plain = {
+                    k: ({ik: iv.value for ik, iv in v.value.items()} if v.kind == "map" else v.value)
+                    for k, v in ours.items()
+                }
+                self.assertEqual(plain, yaml.safe_load(sample))
+
+
+class PluginJsonTests(RepoTestCase):
+    def test_unknown_plugin_json_key_is_rejected(self) -> None:
+        self.update_json("plugin.json", skills="./skills")
+        self.assertOneError("plugin.json:", "key 'skills' is not in the Agent Plugins 1.0.0 schema")
+
+    def test_unknown_author_key_is_rejected(self) -> None:
+        self.update_both(author={"name": "Test Author", "twitter": "@x"})
+        self.assertOneError("plugin.json:", "author key 'twitter'")
+
+    def test_author_key_error_points_at_the_author_line(self) -> None:
+        self.update_both(author={"name": 3})
+        error = self.assertOneError("author 'name' must be a string")
+        line = int(error.split(":")[1])
+        text = (self.root / "plugin.json").read_text(encoding="utf-8").splitlines()
+        self.assertIn('"name": 3', text[line - 1])
+
+    def test_keywords_must_be_strings(self) -> None:
+        self.update_both(keywords=["ok", 3])
+        self.assertOneError("plugin.json:", "'keywords' must be a list of strings")
+
+    def test_dotted_plugin_name_follows_schema(self) -> None:
+        # The schema allows dots; the marketplace entry and Claude manifest must still match.
+        self.update_both(name="demo.tools")
+        errors = self.errors()
+        self.assertFalse(any("invalid name" in e for e in errors), errors)
+
+
+class ManifestDriftTests(RepoTestCase):
+    def test_description_mismatch_is_rejected(self) -> None:
+        self.update_json(".claude-plugin/plugin.json", description="Something else.")
+        self.assertOneError(".claude-plugin/plugin.json:", "'description' differs from plugin.json")
+
+    def test_keywords_mismatch_is_rejected(self) -> None:
+        self.update_json("plugin.json", keywords=["agent-skills", "demo", "copilot"])
+        self.assertOneError(".claude-plugin/plugin.json:", "'keywords' differs from plugin.json")
+
+    def test_field_missing_from_one_manifest_is_rejected(self) -> None:
+        data = dict(CLAUDE_PLUGIN_JSON)
+        del data["license"]
+        self.write_json(".claude-plugin/plugin.json", data)
+        self.assertOneError(".claude-plugin/plugin.json", "'license' differs from plugin.json")
+
+    def test_version_mismatch_is_rejected(self) -> None:
+        self.update_json(".claude-plugin/plugin.json", version="2.0.0")
+        self.assertOneError(".claude-plugin/plugin.json:", "'version' differs from plugin.json")
+
+    def test_skill_metadata_version_mismatch_is_rejected(self) -> None:
+        self.write("skills/demo/SKILL.md", SKILL_MD.replace('version: "1.0.0"', 'version: "0.9.0"'))
+        self.assertOneError("skills/demo/SKILL.md:7:", "metadata.version (0.9.0) != plugin.json version (1.0.0)")
+
+
+class MarketplaceTests(RepoTestCase):
+    def entry(self, **changes: object) -> None:
+        data = json.loads(json.dumps(MARKETPLACE_JSON))
+        data["plugins"][0].update(changes)
+        self.write_json(".claude-plugin/marketplace.json", data)
+
+    def test_dot_source_is_the_repo_root(self) -> None:
+        self.entry(source=".")
+        self.assertValid()
+
+    def test_root_entry_name_mismatch_is_reported_once(self) -> None:
+        self.entry(name="demo-other")
+        self.assertOneError("plugins[0] name ('demo-other') != plugin.json name ('demo')")
+
+    def test_parent_source_is_rejected(self) -> None:
+        self.entry(source="./../x")
+        self.assertIn("must not use '..'", " ".join(self.errors()))
+
+    def test_entry_description_drift_is_rejected(self) -> None:
+        self.entry(description="Old description.")
+        self.assertOneError("plugins[0] 'description' differs from plugin.json")
+
+    def test_missing_marketplace_is_rejected(self) -> None:
+        (self.root / ".claude-plugin" / "marketplace.json").unlink()
+        self.assertOneError("Missing .claude-plugin/marketplace.json")
+
+    def test_reserved_name_is_rejected(self) -> None:
+        data = dict(MARKETPLACE_JSON, name="claude-plugins-official")
+        self.write_json(".claude-plugin/marketplace.json", data)
+        self.assertOneError(".claude-plugin/marketplace.json:2:", "is reserved")
+
+
+class LinkTests(RepoTestCase):
+    def test_broken_link_in_docs_is_rejected(self) -> None:
+        self.write("docs/tasks/t.md", "# Task\n\nSee [missing](../nope.md).\n")
+        self.assertOneError("docs/tasks/t.md:3: broken link -> ../nope.md")
+
+    def test_broken_link_in_github_folder_is_rejected(self) -> None:
+        self.write(".github/PULL_REQUEST_TEMPLATE.md", "[x](missing.md)\n")
+        self.assertOneError(".github/PULL_REQUEST_TEMPLATE.md:1: broken link")
+
+    def test_links_in_code_are_ignored(self) -> None:
+        self.write("docs/code.md", "```\n[x](missing.md)\n```\n\nInline `[y](gone.md)` too.\n")
+        self.assertValid()
+
+
+class RealRepositoryTests(unittest.TestCase):
+    def test_repository_passes(self) -> None:
+        errors, checked = validate.validate(REPO)
+        self.assertEqual(errors, [])
+        self.assertGreater(checked, 0)
+
+    def test_real_skill_frontmatter_matches_pyyaml(self) -> None:
+        if yaml is None:
+            self.skipTest("PyYAML not installed")
+        for skill_md in sorted((REPO / "skills").glob("*/SKILL.md")):
+            text = skill_md.read_text(encoding="utf-8")
+            ours = validate.parse_frontmatter(text)
+            plain = {
+                k: ({ik: iv.value for ik, iv in v.value.items()} if v.kind == "map" else v.value)
+                for k, v in ours.items()
+            }
+            self.assertEqual(plain, yaml.safe_load(text.split("---\n")[1]))
+
+
+if __name__ == "__main__":
+    unittest.main()

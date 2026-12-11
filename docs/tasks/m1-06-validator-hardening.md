@@ -1,6 +1,7 @@
 # m1-06: Harden validate.py and give it unit tests
 
-**Status:** todo
+**Status:** done
+**Base:** 011449c
 **Depends on:** m1-04
 
 ## Goal
@@ -37,7 +38,7 @@ Out of scope:
 - Produces: a stricter validator, its tests and the CI step.
 
 ## Acceptance criteria
-- [ ] `python3 -m unittest discover -s tests -v` passes. The tests cover:
+- [x] `python3 -m unittest discover -s tests -v` passes. The tests cover:
   - a folded `>` and a literal `|` description (both accepted);
   - an unknown key such as `argument-hint` (rejected);
   - a non-string `metadata` value (rejected);
@@ -45,9 +46,10 @@ Out of scope:
   - an unknown key in `plugin.json` (rejected);
   - a mismatched `description` or `keywords` between the manifests (rejected);
   - a broken link in `docs/` (rejected).
-- [ ] `python3 scripts/validate.py` passes on the repo, after resolving the current `keywords` drift ("copilot") in whichever direction the log entry justifies.
-- [ ] The CI workflow runs the unit tests. Actions stay pinned by SHA and `permissions: contents: read` is unchanged.
-- [ ] `pip` and `requirements` appear nowhere new.
+  Evidence: `Ran 35 tests` … `OK` (Python 3.13 and 3.12); each bullet has its own test (see the progress entry).
+- [x] `python3 scripts/validate.py` passes on the repo, after resolving the current `keywords` drift ("copilot") in whichever direction the log entry justifies. Evidence: `Validation passed (31 markdown files checked).`, exit 0; `"copilot"` added to `.claude-plugin/plugin.json`.
+- [x] The CI workflow runs the unit tests. Actions stay pinned by SHA and `permissions: contents: read` is unchanged. Evidence: `git diff .github` adds only the step `python3 -m unittest discover -s tests -v`.
+- [x] `pip` and `requirements` appear nowhere new. Evidence: `grep -rnE 'pip|requirements' scripts tests .github` → no matches, exit 1.
 
 ## Review focus
 - The parser must not have false negatives on the real SKILL.md, and quoted values containing `:` must parse correctly.

@@ -179,6 +179,34 @@ class FrontmatterTests(RepoTestCase):
         self.skill("name: demo\ndescription: One.\ndescription: Two.\n")
         self.assertOneError("skills/demo/SKILL.md:4:", "duplicate key 'description'")
 
+    def test_comment_inside_wrapped_plain_value_is_rejected(self) -> None:
+        # YAML ends a plain scalar at a comment, so a later indented line is an error.
+        for body in ("description: foo # c\n  bar\n", "description: foo\n  bar # c\n  baz\n"):
+            with self.subTest(body=body):
+                with self.assertRaises(validate.FrontmatterError):
+                    validate.parse_frontmatter(frontmatter(body))
+                if yaml is not None:
+                    with self.assertRaises(yaml.YAMLError):
+                        yaml.safe_load(body)
+
+    def test_indented_comment_line_is_not_content(self) -> None:
+        fields = validate.parse_frontmatter(frontmatter("description: foo\n  # c\n"))
+        self.assertEqual(fields["description"].value, "foo")
+
+    def test_more_yaml_integer_forms_are_not_strings(self) -> None:
+        for raw in ("0b101", "190:20:30"):
+            with self.subTest(raw=raw):
+                self.skill(f"name: demo\ndescription: Demo.\nmetadata:\n  build: {raw}\n")
+                self.assertOneError("metadata.build", "not a string")
+
+    def test_allowed_tools_list_explains_the_spec(self) -> None:
+        self.skill("name: demo\ndescription: Demo.\nallowed-tools:\n  - Read\n")
+        self.assertOneError("allowed-tools must be a string, not a list", "space-separated string")
+
+    def test_flow_metadata_mapping_has_a_clear_message(self) -> None:
+        self.skill("name: demo\ndescription: Demo.\nmetadata: {version: '1.0.0'}\n")
+        self.assertOneError("skills/demo/SKILL.md:4:", "use a block mapping")
+
     def test_parser_matches_pyyaml(self) -> None:
         if yaml is None:
             self.skipTest("PyYAML not installed")
@@ -189,6 +217,10 @@ class FrontmatterTests(RepoTestCase):
             "m:\n  k1: v1\n  k2: \"v: 2\"\n",
             "p: plain that\n  continues here\n",
             "q: has # a comment\nr: url#fragment\n",
+            "s: foo\n  # c\n",
+            "t: >\n\n  a\n  b\n",
+            "u: >\n  a\n\n    b\n",
+            "v: \"\\x41\\u00e9\\U0001F600\\e\"\n",
         ]
         for sample in samples:
             with self.subTest(sample=sample):
@@ -208,6 +240,13 @@ class PluginJsonTests(RepoTestCase):
     def test_unknown_author_key_is_rejected(self) -> None:
         self.update_both(author={"name": "Test Author", "twitter": "@x"})
         self.assertOneError("plugin.json:", "author key 'twitter'")
+
+    def test_author_key_error_points_at_the_author_line(self) -> None:
+        self.update_both(author={"name": 3})
+        error = self.assertOneError("author 'name' must be a string")
+        line = int(error.split(":")[1])
+        text = (self.root / "plugin.json").read_text(encoding="utf-8").splitlines()
+        self.assertIn('"name": 3', text[line - 1])
 
     def test_keywords_must_be_strings(self) -> None:
         self.update_both(keywords=["ok", 3])

@@ -28,8 +28,9 @@ HIDDEN_UNICODE_RE = re.compile(
 )
 EXPECTED_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 
-# Agent Skills spec frontmatter keys (agentskills.io/specification). Claude Code
-# packaging and claude.ai upload fail hard on any other key.
+# Agent Skills spec frontmatter keys (agentskills.io/specification). claude.ai upload,
+# the Skills API and package_skill.py fail hard on any other key (Claude Code itself is
+# more lenient; this repo stays portable).
 ALLOWED_FRONTMATTER_KEYS = ("name", "description", "license", "compatibility", "metadata", "allowed-tools")
 STRING_FRONTMATTER_KEYS = ("name", "description", "license", "compatibility", "allowed-tools")
 
@@ -96,14 +97,18 @@ BLOCK_HEADER_RE = re.compile(r"^([|>])([1-9][+-]?|[+-][1-9]?)?[ \t]*(?:#.*)?$")
 DOUBLE_QUOTED_RE = re.compile(r'^"((?:[^"\\]|\\.)*)"[ \t]*(?:#.*)?$')
 SINGLE_QUOTED_RE = re.compile(r"^'((?:[^']|'')*)'[ \t]*(?:#.*)?$")
 DOUBLE_QUOTE_ESCAPES = {
-    "\\": "\\", '"': '"', "/": "/", "n": "\n", "t": "\t", "r": "\r", "0": "\0", " ": " ",
+    "\\": "\\", '"': '"', "/": "/", "n": "\n", "t": "\t", "\t": "\t", "r": "\r", "0": "\0",
+    " ": " ", "a": "\a", "b": "\b", "e": "\x1b", "f": "\f", "v": "\v",
+    "N": "\x85", "_": "\xa0", "L": "\u2028", "P": "\u2029",
 }
+HEX_ESCAPE_LENGTHS = {"x": 2, "u": 4, "U": 8}
 # Plain scalars YAML (1.1 as in PyYAML, or the 1.2 core schema) resolves to a non-string.
 NON_STRING_PLAIN_RE = re.compile(
     r"~|null|Null|NULL"
     r"|(?i:true|false|yes|no|on|off)"
     r"|[-+]?(?:0|[1-9][0-9_]*)"
-    r"|0x[0-9a-fA-F_]+|0o?[0-7_]+"
+    r"|0x[0-9a-fA-F_]+|0o?[0-7_]+|0b[01_]+"
+    r"|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?"
     r"|[-+]?(?:\.[0-9]+|[0-9][0-9_]*(?:\.[0-9_]*)?)(?:[eE][-+]?[0-9]+)?"
     r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)"
     r"|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:(?:[Tt]|[ \t]+)[0-9].*)?"
@@ -129,6 +134,13 @@ def _unescape_double(body: str, lineno: int) -> str:
         ch = body[i]
         if ch == "\\":
             esc = body[i + 1]
+            if esc in HEX_ESCAPE_LENGTHS:
+                digits = body[i + 2 : i + 2 + HEX_ESCAPE_LENGTHS[esc]]
+                if len(digits) != HEX_ESCAPE_LENGTHS[esc] or not re.fullmatch(r"[0-9a-fA-F]+", digits):
+                    raise FrontmatterError(lineno, f"invalid escape '\\{esc}{digits}' in double-quoted value")
+                out.append(chr(int(digits, 16)))
+                i += 2 + len(digits)
+                continue
             if esc not in DOUBLE_QUOTE_ESCAPES:
                 raise FrontmatterError(lineno, f"unsupported escape '\\{esc}' in double-quoted value")
             out.append(DOUBLE_QUOTE_ESCAPES[esc])
@@ -186,16 +198,27 @@ def _block_scalar(
     if style == "|":
         text = "\n".join(raw)
     else:
-        # Folding: single line breaks become spaces, blank lines become line breaks,
-        # and more-indented lines keep their breaks.
-        text = raw[0]
-        for prev, line in zip(raw, raw[1:]):
+        # Folding: leading blank lines stay line breaks; a single break between two
+        # normal lines becomes a space; k blank lines become k breaks; next to a
+        # more-indented line the break itself is kept too (k + 1 breaks).
+        text = ""
+        start = 0
+        while raw[start] == "":
+            text += "\n"
+            start += 1
+        prev: str | None = None
+        blanks = 0
+        for line in raw[start:]:
             if line == "":
-                text += "\n"
-            elif prev == "" or line.startswith((" ", "\t")) or prev.startswith((" ", "\t")):
-                text += ("" if prev == "" else "\n") + line
-            else:
-                text += " " + line
+                blanks += 1
+                continue
+            if prev is not None:
+                if line.startswith((" ", "\t")) or prev.startswith((" ", "\t")):
+                    text += "\n" * (blanks + 1)
+                else:
+                    text += "\n" * blanks if blanks else " "
+            text += line
+            prev, blanks = line, 0
     if chomp == "-":
         return text, pos
     if chomp == "+":
@@ -214,10 +237,16 @@ def _plain_continuation(lines: list[tuple[int, str]], pos: int, parent_indent: i
             continue
         if _indent_of(line, num) <= parent_indent:
             break
-        text = _strip_comment(line.strip())
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            # A comment ends the scalar; a later more-indented line is then an error.
+            break
+        text = _strip_comment(stripped)
         _check_plain(text, num)
         parts.append(text)
         pos += 1
+        if text != stripped:
+            break  # an inline comment ends the scalar too
     while parts and parts[-1] == "":
         parts.pop()
     folded = parts[0]
@@ -290,7 +319,8 @@ def _parse_mapping(lines: list[tuple[int, str]], pos: int, indent: int) -> tuple
         else:
             text = _strip_comment(rest)
             _check_plain(text, num)
-            text, pos = _plain_continuation(lines, pos, indent, text)
+            if text == rest:
+                text, pos = _plain_continuation(lines, pos, indent, text)
             result[key] = Value(text, num, "plain")
     return result, pos
 
@@ -313,8 +343,10 @@ def parse_frontmatter(text: str) -> dict[str, Value]:
 
 def string_problem(value: Value) -> str | None:
     """Why a frontmatter value is not a non-empty YAML string, or None if it is one."""
-    if value.kind in ("map", "list", "flow"):
-        return f"must be a string, not a {'mapping' if value.kind == 'map' else 'list'}"
+    if value.kind == "map" or (value.kind == "flow" and str(value.value).startswith("{")):
+        return "must be a string, not a mapping"
+    if value.kind in ("list", "flow"):
+        return "must be a string, not a list"
     if value.kind == "null":
         return "is empty"
     if value.kind == "plain" and NON_STRING_PLAIN_RE.fullmatch(str(value.value)):
@@ -330,17 +362,17 @@ def rel(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def json_key_line(text: str, key: str) -> int | None:
-    """1-based line of the first `"key":` in a JSON text, for path:line messages."""
+def json_key_line(text: str, key: str, start: int = 1) -> int | None:
+    """1-based line of the first `"key":` at or after line start, for path:line messages."""
     needle = re.compile(r'"' + re.escape(key) + r'"\s*:')
     for lineno, line in enumerate(text.splitlines(), start=1):
-        if needle.search(line):
+        if lineno >= start and needle.search(line):
             return lineno
     return None
 
 
-def where(path_rel: str, text: str, key: str) -> str:
-    line = json_key_line(text, key)
+def where(path_rel: str, text: str, key: str, start: int = 1) -> str:
+    line = json_key_line(text, key, start)
     return f"{path_rel}:{line}" if line else path_rel
 
 
@@ -459,14 +491,15 @@ def check_plugin_json(path: Path, root: Path, errors: list[str]) -> dict | None:
         if not isinstance(author, dict):
             errors.append(f"{where(path_rel, text, 'author')}: 'author' must be an object")
         else:
+            author_line = json_key_line(text, "author") or 1
             for key, val in author.items():
                 if key not in AUTHOR_KEYS:
                     errors.append(
-                        f"{where(path_rel, text, key)}: author key {key!r} is not in the schema "
+                        f"{where(path_rel, text, key, author_line)}: author key {key!r} is not in the schema "
                         f"(allowed: email, name, url)"
                     )
                 elif not isinstance(val, str):
-                    errors.append(f"{where(path_rel, text, key)}: author {key!r} must be a string")
+                    errors.append(f"{where(path_rel, text, key, author_line)}: author {key!r} must be a string")
     keywords = data.get("keywords")
     if keywords is not None and (
         not isinstance(keywords, list) or not all(isinstance(k, str) for k in keywords)
@@ -595,6 +628,8 @@ def check_skill(skill_dir: Path, root: Path, plugin_version: str | None, errors:
             errors.append(f"{md_rel}: missing frontmatter {key!r}")
     for key in STRING_FRONTMATTER_KEYS:
         if key in fields and (problem := string_problem(fields[key])):
+            if key == "allowed-tools" and "not a list" in problem:
+                problem += " (the Agent Skills spec requires a space-separated string)"
             errors.append(f"{md_rel}:{fields[key].line}: {key} {problem}")
 
     if "name" in fields and fields["name"].kind in ("str", "plain"):
@@ -617,7 +652,11 @@ def check_skill(skill_dir: Path, root: Path, plugin_version: str | None, errors:
     metadata = fields.get("metadata")
     skill_version: str | None = None
     if metadata is not None:
-        if metadata.kind != "map":
+        if metadata.kind == "flow" and str(metadata.value).startswith("{"):
+            errors.append(
+                f"{md_rel}:{metadata.line}: metadata: use a block mapping (flow mappings are not supported)"
+            )
+        elif metadata.kind != "map":
             errors.append(f"{md_rel}:{metadata.line}: metadata must be a mapping of string keys to string values")
         else:
             for key, value in metadata.value.items():  # type: ignore[union-attr]

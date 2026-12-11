@@ -11,7 +11,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-03 | Agent-correct kickoff line and invocation syntax | done | m1-02 | fixes applied |
 | m1-04 | Claude Code marketplace + install docs | done | m1-03 | fixes applied |
 | m1-05 | README per-agent paths and prerequisites | todo | m1-04 | — |
-| m1-06 | Harden validate.py + unit tests | done | m1-04 | pending |
+| m1-06 | Harden validate.py + unit tests | done | m1-04 | fixes applied |
 | m1-07 | v1.2.0 release prep (owner publishes) | todo | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | — |
 
 ## Codebase Patterns & Gotchas
@@ -145,3 +145,15 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - `grep -rnE 'pip|requirements' scripts tests .github` → no matches. `wc -l skills/milestone-tasks/SKILL.md` → `124`.
 - **Discoveries for next tasks:** writing the test fixture surfaced that an unquoted description such as `Use when testing "a: b"` is invalid YAML (PyYAML: `mapping values are not allowed here`) even though the old validator passed it; the new one rejects it. m1-07 bumps the version: the drift check now also covers the marketplace entry if it ever gains a `version`, and SKILL.md `metadata.version` must stay quoted. Fixtures live in the test file, not `tests/fixtures/` (see Patterns). The marketplace-name check still uses the strict kebab-case `NAME_RE` (Claude Code also allows `.` and `_`); left as is, since the repo's name is fixed.
 - **Open items:** CI result for the new step is checked on the PR. The parser covers the YAML subset SKILL.md files use; anchors, tags, multi-line quoted strings and flow collections are reported as unsupported or non-string rather than parsed.
+
+### 2026-12-11 — m1-06 review fixes
+- **Previous head:** 124cc05. Review: `docs/reviews/m1-06-review.md`, verdict **approve**, 0 blockers, 1 should-fix, 5 nits.
+- **Fixed (should-fix 1):** a comment now ends a plain scalar, as in YAML. An inline ` # …` on the first or a continuation line stops the value there, and an indented `# …` line is no longer read as content. Any further indented line is then reported as `unexpected indentation`, matching PyYAML's error on `description: foo # c` + `  bar`. New tests: `test_comment_inside_wrapped_plain_value_is_rejected` (both error samples, checked against PyYAML when present) and `test_indented_comment_line_is_not_content` (`'foo'`).
+- **Fixed (nit 1):** `>` folding keeps leading blank lines and the extra break before a more-indented line; both samples added to `test_parser_matches_pyyaml`.
+- **Fixed (nit 2):** author-key errors point at the key inside `author`, not the top-level `"name"` (`test_author_key_error_points_at_the_author_line`).
+- **Fixed (nit 3):** flow mappings are called mappings; `metadata: {…}` says "use a block mapping (flow mappings are not supported)"; a list for `allowed-tools` adds "the Agent Skills spec requires a space-separated string". Tests added for both.
+- **Fixed (nit 4):** `0b101` and base-60 `190:20:30` count as non-strings; double-quoted `\x`, `\u`, `\U`, `\e` and the other YAML escapes decode instead of failing (sample added to the PyYAML cross-check).
+- **Fixed (nit 5):** the allowed-keys comment now names claude.ai upload, the Skills API and `package_skill.py`, and says Claude Code itself is more lenient.
+- **Acceptance re-run:** `python3 -m unittest discover -s tests -v` → `Ran 41 tests`, `OK` (3.13 and 3.12; `OK (skipped=2)` without PyYAML); `python3 scripts/validate.py` → `Validation passed (33 markdown files checked).`, exit 0.
+- **Discoveries:** writing the escape table through an editor once turned `\u2028`/`\u2029` into the raw characters, and the hygiene check didn't catch them because U+2028/U+2029 aren't in `HIDDEN_UNICODE_RE`. Fixed here; adding them to the hygiene check is a candidate for m2.
+- **Deferred:** None.

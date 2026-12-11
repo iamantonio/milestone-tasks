@@ -20,6 +20,7 @@ It also has stdlib `unittest` tests that run in CI.
   - Only name and version are compared at `:177-189`.
   - The link scan at `:240-243` skips `docs/` and `.github/`.
 - Builds on the marketplace check added in `m1-04`.
+- Deferred from the m1-04 review (`docs/reviews/m1-04-review.md`, nits 2 and 3): accept a bare `"."` source as the repo root (the Claude Code docs allow it; `validate.py` currently rejects it with a misleading message), and report a root entry's name mismatch once instead of twice.
 
 ## Scope
 May create or change:

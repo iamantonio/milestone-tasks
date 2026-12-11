@@ -50,6 +50,8 @@ This repository includes an [Agent Plugins 1.0](https://agent-plugins.org) `plug
    ```
 4. Choose **User** (available in all workspaces) or **Workspace** (current project only).
 
+Or open the install link, which needs `chat.plugins.enabled` turned on and Copilot Agent Host support; VS Code asks you to confirm before it adds the marketplace and installs the plugin: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Diamantonio%252Fmilestone-tasks%26plugin%3Dmilestone-tasks) (`vscode://chat-plugin/install?source=iamantonio%2Fmilestone-tasks&plugin=milestone-tasks`).
+
 #### Option 2: Install via CLI
 
 Install for the current project:
@@ -89,8 +91,11 @@ npx skills add iamantonio/milestone-tasks
 
 #### Claude Code plugin install
 
+This repository is also a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`). Add it, then install the plugin from it:
+
 ```bash
-claude plugin install https://github.com/iamantonio/milestone-tasks
+claude plugin marketplace add iamantonio/milestone-tasks
+claude plugin install milestone-tasks@iamantonio-milestone-tasks
 ```
 
 #### Manual installation

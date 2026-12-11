@@ -1,6 +1,7 @@
 # m1-04: Ship a Claude Code marketplace and fix the Claude Code and VS Code install docs
 
-**Status:** todo
+**Status:** done
+**Base:** 30e2e18
 **Depends on:** m1-03
 
 ## Goal
@@ -28,12 +29,12 @@ Out of scope:
 - Produces: `marketplace.json`, updated README commands and a validator check.
 
 ## Acceptance criteria
-- [ ] `.claude-plugin/marketplace.json` parses, has a unique top-level `name` (not a reserved one such as `claude-plugins-official`), an `owner`, and one plugin entry named `milestone-tasks`.
-- [ ] If the Claude Code CLI is available, `claude plugin validate .` exits 0, and the output is quoted in the log. If it isn't available, record that as an open item; don't claim it passed.
-- [ ] The README Claude Code block shows `claude plugin marketplace add iamantonio/milestone-tasks` and `claude plugin install milestone-tasks@<marketplace-name>`.
-- [ ] The README VS Code section includes `vscode://chat-plugin/install?source=iamantonio%2Fmilestone-tasks&plugin=milestone-tasks`, or its documented HTTPS wrapper.
-- [ ] `validate.py` fails if the marketplace entry name differs from `plugin.json` `name`. Demonstrate this on a temporary copy, not by editing the real file.
-- [ ] `python3 scripts/validate.py` passes.
+- [x] `.claude-plugin/marketplace.json` parses, has a unique top-level `name` (not a reserved one such as `claude-plugins-official`), an `owner`, and one plugin entry named `milestone-tasks`.
+- [x] If the Claude Code CLI is available, `claude plugin validate .` exits 0, and the output is quoted in the log. If it isn't available, record that as an open item; don't claim it passed.
+- [x] The README Claude Code block shows `claude plugin marketplace add iamantonio/milestone-tasks` and `claude plugin install milestone-tasks@<marketplace-name>`.
+- [x] The README VS Code section includes `vscode://chat-plugin/install?source=iamantonio%2Fmilestone-tasks&plugin=milestone-tasks`, or its documented HTTPS wrapper.
+- [x] `validate.py` fails if the marketplace entry name differs from `plugin.json` `name`. Demonstrate this on a temporary copy, not by editing the real file.
+- [x] `python3 scripts/validate.py` passes.
 
 ## Review focus
 - Path rules for `source`: no `..`, and the path resolves inside the repo.

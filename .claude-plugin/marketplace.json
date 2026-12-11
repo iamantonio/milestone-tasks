@@ -1,0 +1,15 @@
+{
+  "name": "iamantonio-milestone-tasks",
+  "description": "Marketplace for the milestone-tasks agent skill plugin.",
+  "owner": {
+    "name": "Tony Vargas",
+    "url": "https://github.com/iamantonio"
+  },
+  "plugins": [
+    {
+      "name": "milestone-tasks",
+      "source": "./",
+      "description": "Run software projects as milestones broken into small, single-session tasks with a disk-backed handoff log and an independent code-reviewer prompt after every task."
+    }
+  ]
+}

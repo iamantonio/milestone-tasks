@@ -1,6 +1,7 @@
 # m1-01: Mode 2 commits its own handoff, records a base commit, and ticks criteria
 
-**Status:** todo
+**Status:** done
+**Base:** 32ce403
 **Depends on:** none
 
 ## Goal
@@ -35,12 +36,12 @@ Out of scope:
 - Produces: an updated SKILL.md and templates, and an example that follows the new rules.
 
 ## Acceptance criteria
-- [ ] In SKILL.md Mode 2, the commit step comes after the task file and `docs/progress.md` updates. The step order is visible in the numbered list.
-- [ ] Mode 2 records `Base: <commit>` when the task is set to `in progress`. The review prompt and the template use `git diff <base>..<head>` (keeping `git show <commit>` as the single-commit shorthand).
-- [ ] Mode 2 says where the review prompt file goes so the quoted range stays stable: either left uncommitted or committed separately as `m<N>-<NN> (review prompt)`.
-- [ ] Mode 4 uses the same order: update the docs, then commit.
-- [ ] SKILL.md says to tick `[x]` only for criteria verified with quoted evidence. Example m1-01 has 4 ticked boxes.
-- [ ] `python3 scripts/validate.py` passes, and `wc -l skills/milestone-tasks/SKILL.md` is under 500.
+- [x] In SKILL.md Mode 2, the commit step comes after the task file and `docs/progress.md` updates. The step order is visible in the numbered list.
+- [x] Mode 2 records `Base: <commit>` when the task is set to `in progress`. The review prompt and the template use `git diff <base>..<head>` (keeping `git show <commit>` as the single-commit shorthand).
+- [x] Mode 2 says where the review prompt file goes so the quoted range stays stable: either left uncommitted or committed separately as `m<N>-<NN> (review prompt)`.
+- [x] Mode 4 uses the same order: update the docs, then commit.
+- [x] SKILL.md says to tick `[x]` only for criteria verified with quoted evidence. Example m1-01 has 4 ticked boxes.
+- [x] `python3 scripts/validate.py` passes, and `wc -l skills/milestone-tasks/SKILL.md` is under 500.
 
 ## Review focus
 - The wording must work without git: the "list of files" fallback must still read correctly.

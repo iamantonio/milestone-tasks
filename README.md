@@ -25,8 +25,8 @@ Because a fresh session knows nothing except what is on disk, all state flows th
 flowchart LR
     A["Fresh Session<br/>/milestone-tasks plan m1"] --> B["docs/tasks/m1-*.md<br/>+ docs/progress.md"]
     B --> C["Fresh Session<br/>/milestone-tasks next"]
-    C --> D["Implement in scope,<br/>verify with evidence, commit"]
-    D --> E["Update progress.md<br/>+ save review prompt"]
+    C --> D["Implement in scope,<br/>verify with evidence"]
+    D --> E["Update progress.md, commit<br/>+ save review prompt"]
     E --> F["Separate Session<br/>Paste review prompt"]
     F -->|"Blockers found"| G["Fresh Session<br/>/milestone-tasks fix m1-01"]
     G --> F
@@ -131,7 +131,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks next
    ```
-   Picks the first ready task (or resumes an `in progress` checkpoint), stays strictly inside `## Scope`, verifies every acceptance criterion with fresh evidence, commits (if allowed), promotes durable gotchas to `docs/progress.md`, saves a review prompt to `docs/reviews/`, and prints the next kickoff line.
+   Picks the first ready task (or resumes an `in progress` checkpoint), stays strictly inside `## Scope`, verifies every acceptance criterion with fresh evidence, updates the task file and `docs/progress.md` (promoting durable gotchas), commits code and handoff together (if allowed), saves a review prompt to `docs/reviews/`, and prints the next kickoff line.
 
 4. **Session 3 — Independent code review** *(open a new session)*
    Paste `docs/reviews/m1-01-review-prompt.md` into a fresh session. The reviewer inspects the diff read-only and returns severity-ranked findings (`blocker`, `should-fix`, `nit`) with a clear verdict.

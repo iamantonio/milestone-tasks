@@ -1,6 +1,7 @@
 # m1-01: SQLite storage & short-code generator
 
 **Status:** done
+**Base:** 7d3e0b1
 **Depends on:** none
 
 ## Goal
@@ -27,10 +28,10 @@ Out of scope:
 - Produces: Python package `shorty` with `validate_url`, `generate_code`, and `LinkStore` (`init_db`, `create_link`, `resolve_and_count`, `get_stats`), backed by SQLite at a configurable path.
 
 ## Acceptance criteria
-- [ ] `pytest -q` runs and passes all unit tests covering URL validation, code generation, CRUD, collision retry, and click counting.
-- [ ] `validate_url` rejects `javascript:`, `data:`, `file:`, empty hostnames, and URLs > 2,048 chars.
-- [ ] `LinkStore.init_db()` sets SQLite `journal_mode` to `wal` (verified by test).
-- [ ] All SQL statements use parameterized bindings (`?`).
+- [x] `pytest -q` runs and passes all unit tests covering URL validation, code generation, CRUD, collision retry, and click counting.
+- [x] `validate_url` rejects `javascript:`, `data:`, `file:`, empty hostnames, and URLs > 2,048 chars.
+- [x] `LinkStore.init_db()` sets SQLite `journal_mode` to `wal` (verified by test).
+- [x] All SQL statements use parameterized bindings (`?`).
 
 ## Review focus
 - Collision retry logic: ensure only `UNIQUE` constraint violations trigger a retry, not unrelated `sqlite3.IntegrityError` or database lock errors.

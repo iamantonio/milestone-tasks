@@ -8,7 +8,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | --- | --- | --- | --- | --- |
 | m1-01 | Mode 2 commits its own handoff, base commit, tick criteria | done | none | fixes applied |
 | m1-02 | Record a clean "approve" review verdict | done | m1-01 | fixes applied |
-| m1-03 | Agent-correct kickoff line and invocation syntax | done | m1-02 | pending |
+| m1-03 | Agent-correct kickoff line and invocation syntax | done | m1-02 | fixes applied |
 | m1-04 | Claude Code marketplace + install docs | todo | m1-03 | — |
 | m1-05 | README per-agent paths and prerequisites | todo | m1-04 | — |
 | m1-06 | Harden validate.py + unit tests | todo | m1-04 | — |
@@ -23,7 +23,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - Publishing (tags, releases, GitHub topics, marketplace submissions) needs the owner's explicit go-ahead. Tasks only prepare it.
 - Planning happened on `claude/quirky-volta-jiehdg`; m1-01 was built on `claude/project-thread-kxb8fi` on top of it. Check the open PR's branch before starting the next task.
 - Mode 4 now has a clean-approval branch at step 3, so its fix steps are 4–8 (docs update is step 6, commit step 7). Any `approve` (any capitalization or formatting, e.g. `**Approve.**`) with 0 blockers and 0 should-fix takes it; `approve once the blockers are fixed` never does.
-- Invocation syntax differs by agent: `/milestone-tasks` (Claude Code standalone, Copilot), `/milestone-tasks:milestone-tasks` (Claude Code plugin), `$milestone-tasks` (Codex). SKILL.md and README still write commands as `/milestone-tasks ...`; the Kickoff line section tells the agent to echo its own prefix. Only state syntax backed by research section 6 sources; `codex exec` with `$` is unverified, so README uses plain language there.
+- Invocation syntax differs by agent: `/milestone-tasks` (Claude Code standalone, Copilot), `/milestone-tasks:milestone-tasks` (Claude Code plugin), `$milestone-tasks` (Codex); a Claude plugin skill also answers to the bare `/milestone-tasks` unless another command uses that name. SKILL.md and README still write commands as `/milestone-tasks ...`; the Kickoff line section tells the agent to echo its own prefix. Only state syntax backed by research section 6 sources; `codex exec` with `$` is unverified, so README uses plain language there.
 - Mode 2 and Mode 4 now update docs *before* committing, and the review prompt is written after the commit for `<base>..<task commit>`. Record `**Base:**` in the task file when starting.
 
 ## Log
@@ -95,3 +95,13 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `124`.
 - **Discoveries for next tasks:** The task file's line refs were stale after m1-01/m1-02 (kickoff section is SKILL.md:106, Tip is README:147, terminal block README:205-221 before this change). m1-04 changes the plugin install command; the plugin row of the new invocation table should stay as is. m1-05 edits the install sections, which now sit above an "Invoking the skill" subsection that links to `#using-without-installing`; keep that heading name or update the link. The first sentence of the first criterion assumes the agent can see its own invocation; where it can't, the long form is the fallback.
 - **Open items:** Not verified live in each agent (no Codex/Copilot here); the research's suggested check is `$milestone-tasks status` in Codex and `/milestone-tasks:milestone-tasks status` with the Claude plugin.
+
+### 2026-12-11 — m1-03 review fixes
+- **Previous head:** 7a22487. Review: `docs/reviews/m1-03-review.md`, verdict **approve**, 0 blockers.
+- **Fixed (should-fix 1):** the Kickoff line section now says the prefix rule covers the `/milestone-tasks ...` lines written in Modes 0, 3 and "Starting a new milestone", and on a natural-language activation prints task kickoffs in the long form and other commands as a plain request (`Use the milestone-tasks skill to plan milestone m2.`). Mode 0 step 4 itself was left as is (out of Scope); the general rule now names it.
+- **Fixed (nit 2):** README notes that a plugin install also answers to the bare `/milestone-tasks` unless another command uses that name; the terminal comment says "you can also use" the namespaced form. Patterns line updated.
+- **Fixed (nit 3):** the task's criterion now reads "it opens with the use case, then the trigger words", matching what shipped. Kept the explicit invocation forms in the description (deferred the optional trim; 654 of 1024 characters).
+- **Fixed (nit 4):** task file refs → `SKILL.md:106-120`, README lines 220–236, `README.md:147`.
+- **Fixed (nit 5):** SKILL.md table says "GitHub Copilot in VS Code".
+- **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l SKILL.md` → `124`; Kickoff section contains the plain-request fallback (`grep -c 'plain request'` → `1`); README table rows unchanged (lines 157-160); `codex exec` line 230 unchanged; frontmatter keys `['description', 'license', 'metadata', 'name']`, description fullmatch `True`, length 654, `yaml.safe_load` parses.
+- **Deferred:** nit 3's optional description trim.

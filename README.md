@@ -159,7 +159,7 @@ The command prefix depends on your agent and how the skill is installed:
 | Codex | `$milestone-tasks` | `$milestone-tasks next` |
 | GitHub Copilot (VS Code) | `/milestone-tasks` | `/milestone-tasks next` |
 
-The commands below are written with `/milestone-tasks`; swap in your prefix. The skill prints each kickoff line with the prefix you called it with. In any agent you can also ask in plain language (see the tip above), or paste the [long-form kickoff prompt](#using-without-installing).
+The commands below are written with `/milestone-tasks`; swap in your prefix. With a Claude Code plugin install the namespaced form always works, and the bare `/milestone-tasks` also works unless another command uses that name. The skill prints each kickoff line with the prefix you called it with. In any agent you can also ask in plain language (see the tip above), or paste the [long-form kickoff prompt](#using-without-installing).
 
 ### Commands
 
@@ -223,7 +223,7 @@ The canonical templates used by the skill are bundled under [`skills/milestone-t
 If you use a CLI coding agent, each task can be kicked off in a guaranteed fresh context window with a single command:
 
 ```bash
-# Claude Code (standalone skill; with a plugin install use /milestone-tasks:milestone-tasks next)
+# Claude Code (with a plugin install you can also use /milestone-tasks:milestone-tasks next)
 claude -p "/milestone-tasks next"
 
 # Codex CLI (Codex picks the skill from a plain-language request)

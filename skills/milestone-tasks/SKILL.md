@@ -109,11 +109,11 @@ What the user pastes into a new session to run a task. The command syntax depend
 
 | Called as | Kickoff line |
 | --- | --- |
-| `/milestone-tasks ...` (Claude Code standalone skill, GitHub Copilot) | `/milestone-tasks m<N>-<NN>` |
+| `/milestone-tasks ...` (Claude Code standalone skill, GitHub Copilot in VS Code) | `/milestone-tasks m<N>-<NN>` |
 | `/milestone-tasks:milestone-tasks ...` (Claude Code plugin) | `/milestone-tasks:milestone-tasks m<N>-<NN>` |
 | `$milestone-tasks ...` (Codex) | `$milestone-tasks m<N>-<NN>` |
 
-Every other command this skill tells the user to run (`plan`, `fix`, `status`) takes the same prefix. If you were activated by a natural-language request, or can't tell which prefix was used, print the long form instead. It works in any agent, and also where the skill isn't installed:
+Every other command this skill prints, including the `/milestone-tasks ...` lines written in the modes above (`plan`, `fix`, `status`), takes the same prefix. If you were activated by a natural-language request, or can't tell which prefix was used, print task kickoffs in the long form below and other commands as a plain request, such as `Use the milestone-tasks skill to plan milestone m2.` The long form works in any agent, and also where the skill isn't installed:
 
 ```text
 Read docs/<design>.md, docs/progress.md and docs/tasks/m<N>-<NN>-<slug>.md, then do that task following its acceptance criteria. When done, update the progress log and write a code-reviewer prompt.

@@ -40,7 +40,7 @@ flowchart LR
 
 #### Option 1: Install directly in VS Code (no CLI required)
 
-This repository includes an [Agent Plugins 1.0](https://agent-plugins.org) `plugin.json` manifest so VS Code can install it straight from GitHub:
+This repository includes an [Agent Plugins 1.0](https://agent-plugins.org) `plugin.json` manifest so VS Code can install it straight from GitHub. Agent plugins must be turned on first: enable the `chat.plugins.enabled` setting (if the plugin doesn't appear after installing, check that it is `true`).
 
 1. Open the Command Palette (`Cmd+Shift+P` on macOS, `Ctrl+Shift+P` on Windows/Linux).
 2. Run **`Chat: Install Plugin from Source`** *(or run **`Chat: Open Customizations`**, open **Plugins**, and click **`+`**)*.
@@ -50,7 +50,7 @@ This repository includes an [Agent Plugins 1.0](https://agent-plugins.org) `plug
    ```
 4. Choose **User** (available in all workspaces) or **Workspace** (current project only).
 
-Or open the install link, which needs `chat.plugins.enabled` turned on and Copilot Agent Host support; VS Code asks you to confirm before it adds the marketplace and installs the plugin: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Diamantonio%252Fmilestone-tasks%26plugin%3Dmilestone-tasks) (`vscode://chat-plugin/install?source=iamantonio%2Fmilestone-tasks&plugin=milestone-tasks`).
+Or open the install link, which needs the same `chat.plugins.enabled` setting and Copilot Agent Host support; VS Code asks you to confirm before it adds the marketplace and installs the plugin: [Install in VS Code](https://vscode.dev/redirect?url=vscode%3A%2F%2Fchat-plugin%2Finstall%3Fsource%3Diamantonio%252Fmilestone-tasks%26plugin%3Dmilestone-tasks) (`vscode://chat-plugin/install?source=iamantonio%2Fmilestone-tasks&plugin=milestone-tasks`).
 
 #### Option 2: Install via CLI
 
@@ -66,7 +66,7 @@ Or install globally across all your VS Code workspaces:
 npx skills add iamantonio/milestone-tasks -a github-copilot -g
 ```
 
-> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.1.0 https://github.com/iamantonio/milestone-tasks.git`).
+> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. A project install (without `-g`) records the source commit and a `computedHash` of the installed files in `skills-lock.json`. Commit that file, then restore exactly that version elsewhere (for example in CI) with `npx skills install --frozen-lockfile`. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.2.0 https://github.com/iamantonio/milestone-tasks.git`).
 
 #### Option 3: Manual copy (no Node.js required)
 
@@ -81,7 +81,7 @@ Copy [`skills/milestone-tasks/`](skills/milestone-tasks/) to one of VS Code's au
 
 ---
 
-### Other Agents (Claude Code, Gemini / Antigravity, Codex, etc.)
+### Other Agents (Claude Code, Gemini CLI, Antigravity, Codex, etc.)
 
 #### Using the `skills` CLI
 
@@ -98,6 +98,16 @@ claude plugin marketplace add iamantonio/milestone-tasks
 claude plugin install milestone-tasks@iamantonio-milestone-tasks
 ```
 
+#### Gemini CLI skill install
+
+Gemini CLI can install the skill straight from GitHub into `~/.gemini/skills/` (add `--scope workspace` for the current project only):
+
+```bash
+gemini skills install https://github.com/iamantonio/milestone-tasks.git --path skills/milestone-tasks
+```
+
+Run `/skills list` in a session to confirm it loaded. Free-tier and Google One users were moved from Gemini CLI to the Antigravity CLI on June 18, 2026; if that's you, use the Antigravity row below. The Antigravity CLI also reads `~/.gemini/skills/`; the Antigravity App and IDE don't, so use the manual path below for them.
+
 #### Manual installation
 
 Copy [`skills/milestone-tasks/`](skills/milestone-tasks/) into your agent's skills directory:
@@ -106,7 +116,9 @@ Copy [`skills/milestone-tasks/`](skills/milestone-tasks/) into your agent's skil
 | --- | --- |
 | Project-local (universal) | `.agents/skills/milestone-tasks/` |
 | Claude Code | `~/.claude/skills/milestone-tasks/` |
-| Gemini / Antigravity | `~/.gemini/config/skills/milestone-tasks/` |
+| Gemini CLI | `~/.gemini/skills/milestone-tasks/` *(or `~/.agents/skills/milestone-tasks/`)* |
+| Antigravity (App, CLI, IDE) | `~/.gemini/config/skills/milestone-tasks/` |
+| Codex | `~/.agents/skills/milestone-tasks/` (all repositories) or `.agents/skills/milestone-tasks/` (one repository) |
 
 ### Using without installing
 

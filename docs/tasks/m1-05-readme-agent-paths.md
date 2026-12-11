@@ -1,6 +1,7 @@
 # m1-05: Correct the per-agent install paths and prerequisites in README
 
-**Status:** todo
+**Status:** done
+**Base:** 011449c
 **Depends on:** m1-04
 
 ## Goal
@@ -32,11 +33,11 @@ Out of scope:
 - Produces: a corrected Installation section.
 
 ## Acceptance criteria
-- [ ] The manual-install table has separate rows for Gemini CLI, Antigravity and Codex, with the documented paths.
-- [ ] A Gemini CLI one-liner is present: `gemini skills install https://github.com/iamantonio/milestone-tasks.git --path skills/milestone-tasks`. It is marked untested unless it was actually run.
-- [ ] VS Code Option 1 mentions the `chat.plugins.enabled` setting.
-- [ ] The supply-chain tip mentions `skills-lock.json` and `--frozen-lockfile`, and references `v1.2.0`.
-- [ ] `python3 scripts/validate.py` passes.
+- [x] The manual-install table has separate rows for Gemini CLI, Antigravity and Codex, with the documented paths.
+- [x] A Gemini CLI one-liner is present: `gemini skills install https://github.com/iamantonio/milestone-tasks.git --path skills/milestone-tasks`. It is marked untested unless it was actually run.
+- [x] VS Code Option 1 mentions the `chat.plugins.enabled` setting.
+- [x] The supply-chain tip mentions `skills-lock.json` and `--frozen-lockfile`, and references `v1.2.0`.
+- [x] `python3 scripts/validate.py` passes.
 
 ## Review focus
 - Every path or command must trace to a source in the report. Flag any that doesn't.

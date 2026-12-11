@@ -77,5 +77,5 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - **Fixed (nit 3):** task file line refs `:29-30` → `:34-35`.
 - **Fixed (nit 4):** Mode 4 step 6 sets Review to `pending` when a blocker was fixed and a re-review is requested, so `status` still lists it.
 - **Fixed (nit 5):** Quick Start step 4 says the approval's doc update is committed on its own.
-- **Acceptance re-run:** dry run repeated on a fresh copy of the example (Review `pending`, approval entry removed, Mode 4 with `m1-01-review.md`, whose `**Approve.**` now matches step 3 explicitly) → `diff -r` shows no differences; `python3 scripts/validate.py` → `Validation passed (15 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `122`.
+- **Acceptance re-run:** dry run repeated on a fresh copy of the example (Review `pending`, approval entry removed, Mode 4 with `m1-01-review.md`, whose `**Approve.**` now matches step 3 explicitly) → `diff -r` shows no differences; `python3 scripts/validate.py` → `Validation passed (14 markdown files checked).`, exit 0; `wc -l skills/milestone-tasks/SKILL.md` → `122`.
 - **Deferred:** None.

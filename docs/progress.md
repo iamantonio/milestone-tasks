@@ -12,7 +12,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-04 | Claude Code marketplace + install docs | done | m1-03 | fixes applied |
 | m1-05 | README per-agent paths and prerequisites | done | m1-04 | fixes applied |
 | m1-06 | Harden validate.py + unit tests | done | m1-04 | fixes applied |
-| m1-07 | v1.2.0 release prep (owner publishes) | done | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | pending |
+| m1-07 | v1.2.0 release prep (owner publishes) | done | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | fixes applied |
 
 ## Codebase Patterns & Gotchas
 - Validate with `python3 scripts/validate.py` (stdlib only; must exit 0). It enforces version and name agreement across `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version`, so bump all of them together. It also fails unless `CHANGELOG.md` has a `## <version>` heading (optionally `## [<version>]`) for the `plugin.json` version, so add the changelog section in the same change.
@@ -183,7 +183,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 
 ### 2026-12-11 — m1-07: v1.2.0 release prep
 - **Base:** 83a21b4
-- **Built:** Version `1.2.0` in `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version` (still quoted). `.claude-plugin/marketplace.json` carries no version, so it is unchanged. New `CHANGELOG.md` with 1.2.0 (m1-01 to m1-07, grouped Changed/Added/Fixed), 1.1.0 and 1.0.0 entries; 1.0.0 and 1.1.0 were never tagged, so their dates are the commits that set the version (83364c3 and 71818c8, both 2026-12-08), and 1.1.0 also lists the security hardening in 2cd234f, which shipped under 1.1.0. SECURITY.md supports `1.2.x` only (`< 1.2.0` unsupported, since no 1.1.x was ever released). README.md:8 now says "Gemini CLI, Antigravity" (m1-05 review nit 3). `validate.py` gains `check_changelog()`: `CHANGELOG.md` must exist and have a `## <version>` or `## [<version>]` heading for the `plugin.json` version; `CHANGELOG.md` is also link-checked. 7 new tests in `ChangelogTests`; the test fixture repo now writes a `CHANGELOG.md`.
+- **Built:** Version `1.2.0` in `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version` (still quoted). `.claude-plugin/marketplace.json` carries no version, so it is unchanged. New `CHANGELOG.md` with 1.2.0 (m1-01 to m1-07, grouped Changed/Added/Fixed), 1.1.0 and 1.0.0 entries; 1.0.0 and 1.1.0 were never tagged, so their dates are the commits that set the version (83364c3 and 71818c8, both 2026-12-08), and 1.1.0 also lists the security hardening in 2cd234f, which shipped under 1.1.0. SECURITY.md supports `1.2.x` only (`< 1.2.0` unsupported: only the latest minor is supported; 1.1.0 was installable from `main` but never tagged, and its fixes ship in 1.2.0). README.md:8 now says "Gemini CLI, Antigravity" (m1-05 review nit 3). `validate.py` gains `check_changelog()`: `CHANGELOG.md` must exist and have a `## <version>` or `## [<version>]` heading for the `plugin.json` version; `CHANGELOG.md` is also link-checked. 7 new tests in `ChangelogTests`; the test fixture repo now writes a `CHANGELOG.md`.
 - **Files changed:** `CHANGELOG.md` (new), `plugin.json`, `.claude-plugin/plugin.json`, `skills/milestone-tasks/SKILL.md`, `SECURITY.md`, `README.md`, `scripts/validate.py`, `tests/test_validate.py`, `docs/tasks/m1-07-release-prep.md`, `docs/progress.md`.
 - **Acceptance:**
   - Versions: `grep -rn '"version"\|version:' plugin.json .claude-plugin/ skills/milestone-tasks/SKILL.md` → `plugin.json:4: "version": "1.2.0"`, `.claude-plugin/plugin.json:3: "version": "1.2.0"`, `SKILL.md:7: version: "1.2.0"`. `python3 scripts/validate.py` → `Validation passed (36 markdown files checked).`, exit 0. `claude plugin validate .` (throwaway HOME) → `√ Validation passed`; a local marketplace install in a throwaway HOME → `claude plugin list` shows `Version: 1.2.0`.
@@ -195,7 +195,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - **Owner-run publish steps** (not run by the agent; run them after the m1-07 PR is merged). Pull the merged `main` first:
 
   ```bash
-  git checkout main && git pull --ff-only origin main && grep '"version"' plugin.json
+  git checkout main && git pull --ff-only origin main && git log -1 --oneline && grep -q '"version": "1.2.0"' plugin.json && echo OK
   ```
 
   1. Tag `v1.2.0` on the merged `main` (annotated):
@@ -228,7 +228,11 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
      gh api -X PUT repos/iamantonio/milestone-tasks/topics -f 'names[]=agent-skills' -f 'names[]=claude-code-plugin' -f 'names[]=github-copilot' -f 'names[]=codex' -f 'names[]=ai-coding-agent' -f 'names[]=code-review' -f 'names[]=spec-driven-development'
      ```
 
-  6. Check them: `gh api repos/iamantonio/milestone-tasks --jq .topics`.
+  6. Check the topics:
+
+     ```bash
+     gh api repos/iamantonio/milestone-tasks --jq .topics
+     ```
 - **Discoveries for next tasks:** README's repository tree lists `SECURITY.md` but not `CHANGELOG.md`; it was outside this task's Scope (README.md:8 only). If the release is cut on a later day, change the `## 1.2.0 - 2026-12-11` date in the same commit before tagging. The 1.2.0 intro links to `blob/v1.2.0/docs/progress.md`, which resolves once the tag is pushed (an absolute link, so it also works in the release notes).
 - **Open items:** the owner-run steps above; plugin-directory or other marketplace submissions are not part of this task.
 
@@ -238,5 +242,18 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Deferred improvements from planning: #6 behavioral evals, #9 `claude plugin validate` and `skills-ref` in CI, #10 offer a subagent review, #12 `scripts/status.py`.
   - Add U+2028 and U+2029 (line and paragraph separators) to `validate.py`'s `HIDDEN_UNICODE_RE`; found during the m1-06 fixes, not implemented.
   - README repository tree: add `CHANGELOG.md`.
-- **Unresolved review findings:** none so far; the m1-07 review is pending. Deferred nit: m1-03 nit 3's optional description trim.
+  - Try the per-agent install paths in real clients: none were exercised in Codex, Copilot/VS Code (the deep link was never opened) or Antigravity (m1-03, m1-04 and m1-05 open items).
+  - Candidates from m1-04 and m1-05 discoveries: document the one-step `claude plugin install milestone-tasks --marketplace iamantonio/milestone-tasks`, and `agy plugin install` for Antigravity (untested; the plugin manifest format there is unverified).
+- **Unresolved review findings:** none. The m1-07 review approved (0 blockers, 1 should-fix, 5 nits, all fixed). Deferred nit: m1-03 nit 3's optional description trim.
 - **Publishing:** the v1.2.0 tag, release and topics wait for the owner (m1-07 entry above).
+
+### 2026-12-11 — m1-07 review fixes
+- **Previous head:** 497aec5. Review: `docs/reviews/m1-07-review.md`, verdict **approve**, 0 blockers, 1 should-fix, 5 nits.
+- **Fixed (should-fix 1):** CHANGELOG 1.2.0 `### Fixed` notes that README's Claude Code install no longer uses the undocumented `claude plugin install <url>` (m1-04); the m1-05 bullet adds that Gemini CLI free-tier and Google One users now use the Antigravity CLI.
+- **Fixed (nit 1):** 1.1.0 says it added the saved reviewer output `docs/reviews/m<N>-<NN>-review.md` (saved review prompts already existed in 1.0.0).
+- **Fixed (nit 2):** `check_changelog()` skips fenced code blocks (fence tracking moved from `check_links` into a shared `unfenced_lines()`) and requires balanced brackets (`## [1.2.0` and `## 1.2.0]` fail). New tests `test_heading_inside_a_code_block_is_rejected` and `test_unbalanced_brackets_are_rejected`; both fail against the previous `validate.py`.
+- **Fixed (nit 3):** m1-07 entry gives the real reason for supporting only `1.2.x`.
+- **Fixed (nit 4):** Milestone 1 summary carries forward the untried real-client installs and the one-step Claude install / `agy plugin install` candidates, and records this review's outcome.
+- **Fixed (nit 5):** owner pre-step shows the merge commit and asserts the version (`grep -q '"version": "1.2.0"' plugin.json && echo OK`); step 6 is in its own code block.
+- **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (38 markdown files checked).`, exit 0; `python3 -m unittest discover -s tests -v` → `Ran 50 tests`, `OK`; `git tag` and `git ls-remote --tags origin` → empty.
+- **Deferred:** None.

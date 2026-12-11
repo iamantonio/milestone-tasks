@@ -334,6 +334,16 @@ class ChangelogTests(RepoTestCase):
         self.write("CHANGELOG.md", CHANGELOG_MD.replace("## 1.0.0", "## 1.0.01"))
         self.assertOneError("CHANGELOG.md has no '## 1.0.0' heading")
 
+    def test_heading_inside_a_code_block_is_rejected(self) -> None:
+        self.write("CHANGELOG.md", "# Changelog\n\n## Unreleased\n\n```markdown\n## 1.0.0\n```\n")
+        self.assertOneError("CHANGELOG.md has no '## 1.0.0' heading")
+
+    def test_unbalanced_brackets_are_rejected(self) -> None:
+        for heading in ("## [1.0.0", "## 1.0.0]"):
+            with self.subTest(heading=heading):
+                self.write("CHANGELOG.md", CHANGELOG_MD.replace("## 1.0.0", heading))
+                self.assertOneError("CHANGELOG.md has no '## 1.0.0' heading")
+
     def test_keep_a_changelog_brackets_are_accepted(self) -> None:
         self.write("CHANGELOG.md", CHANGELOG_MD.replace("## 1.0.0", "## [1.0.0]"))
         self.assertValid()

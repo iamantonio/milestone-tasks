@@ -20,13 +20,14 @@ Milestone 1 (tasks m1-01 to m1-07). The plan and the per-task handoff entries ar
 ### Added
 
 - **Claude Code marketplace** (m1-04): `.claude-plugin/marketplace.json`, installed with `claude plugin marketplace add iamantonio/milestone-tasks` and `claude plugin install milestone-tasks@iamantonio-milestone-tasks`. `validate.py` checks the marketplace file, and the README has an "Install in VS Code" deep link.
-- **Per-agent install paths in the README** (m1-05): a Gemini CLI `gemini skills install` one-liner, separate Gemini CLI, Antigravity and Codex rows in the manual-install table, the `chat.plugins.enabled` setting for VS Code, and a supply-chain tip on `skills-lock.json` and `npx skills install --frozen-lockfile`.
+- **Per-agent install paths in the README** (m1-05): a Gemini CLI `gemini skills install` one-liner, separate Gemini CLI, Antigravity and Codex rows in the manual-install table, the `chat.plugins.enabled` setting for VS Code, a supply-chain tip on `skills-lock.json` and `npx skills install --frozen-lockfile`, and a note that Gemini CLI free-tier and Google One users now use the Antigravity CLI.
 - **Unit tests for the validator** (m1-06): `tests/test_validate.py` (stdlib `unittest`), run in CI after `validate.py`.
 - **This changelog** (m1-07). `validate.py` fails if it has no heading for the `plugin.json` version.
 
 ### Fixed
 
 - `validate.py` no longer raises on a folded (`>`) or literal (`|`) `description`, and rejects unquoted values that real YAML rejects, such as `a: b` inside a plain value (m1-06).
+- README's Claude Code install no longer uses `claude plugin install <url>`, which is undocumented; use the marketplace commands above (m1-04).
 - `.claude-plugin/plugin.json` gained the `copilot` keyword that `plugin.json` already had, so the manifests agree (m1-06).
 
 ## 1.1.0 - 2026-12-08
@@ -34,7 +35,7 @@ Milestone 1 (tasks m1-01 to m1-07). The plan and the per-task handoff entries ar
 ### Added
 
 - Mode 0 (`init`, bootstrap a design doc), Mode 4 (`fix`, address review findings) and Mode 5 (`status`).
-- A **Codebase Patterns & Gotchas** section pinned under the status table in `docs/progress.md`, and saved review prompts and reviews under `docs/reviews/`.
+- A **Codebase Patterns & Gotchas** section pinned under the status table in `docs/progress.md`, and the saved reviewer output, `docs/reviews/m<N>-<NN>-review.md`, which `fix` reads.
 - Templates under `skills/milestone-tasks/assets/` for the design doc, progress log, task file and review prompt.
 - A worked example in `examples/url-shortener/`.
 - `.claude-plugin/plugin.json` (Claude Code plugin manifest) and SKILL.md `license` and `metadata` (author, version) frontmatter.

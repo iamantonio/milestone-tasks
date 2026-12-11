@@ -389,9 +389,8 @@ def load_json(path: Path, root: Path, errors: list[str]) -> tuple[dict | None, s
     return data, text
 
 
-def check_links(md_file: Path, root: Path, errors: list[str]) -> None:
-    text = md_file.read_text(encoding="utf-8")
-    md_rel = rel(md_file, root)
+def unfenced_lines(text: str):
+    """Yield (line number, line) for Markdown lines outside fenced code blocks."""
     active_fence: tuple[str, int] | None = None
     for lineno, line in enumerate(text.splitlines(), start=1):
         fence_match = FENCE_RE.match(line)
@@ -408,9 +407,14 @@ def check_links(md_file: Path, root: Path, errors: list[str]) -> None:
             ):
                 active_fence = None
                 continue
-        if active_fence is not None:
-            continue
+        if active_fence is None:
+            yield lineno, line
 
+
+def check_links(md_file: Path, root: Path, errors: list[str]) -> None:
+    text = md_file.read_text(encoding="utf-8")
+    md_rel = rel(md_file, root)
+    for lineno, line in unfenced_lines(text):
         scrubbed_line = INLINE_CODE_RE.sub("", line)
         for match in LINK_RE.finditer(scrubbed_line):
             target = match.group(1).strip()
@@ -679,9 +683,12 @@ def check_changelog(root: Path, plugin_version: str | None, errors: list[str]) -
         return
     if plugin_version is None:
         return  # plugin.json's own checks already report the missing or bad version
-    # "## 1.2.0", "## 1.2.0 - <date>" or Keep a Changelog's "## [1.2.0] - <date>"
-    heading = re.compile(rf"^## \[?{re.escape(plugin_version)}\]?(?:\s|$)")
-    if not any(heading.match(line) for line in path.read_text(encoding="utf-8").splitlines()):
+    # "## 1.2.0", "## 1.2.0 - <date>" or Keep a Changelog's "## [1.2.0] - <date>",
+    # outside fenced code blocks (an example heading in a code block doesn't count).
+    version = re.escape(plugin_version)
+    heading = re.compile(rf"^## (?:\[{version}\]|{version})(?:\s|$)")
+    text = path.read_text(encoding="utf-8")
+    if not any(heading.match(line) for _, line in unfenced_lines(text)):
         errors.append(f"CHANGELOG.md has no '## {plugin_version}' heading for the plugin.json version")
 
 

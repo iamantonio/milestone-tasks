@@ -4,6 +4,16 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
+## 1.3.0 - 2026-12-22
+
+### Changed
+
+- **Mode 3 (`review`) now runs the review when a review prompt already exists.** `/milestone-tasks review <task-id>` (or `/milestone-tasks review`, which defaults to the sole `pending` review task) checks `docs/reviews/m<N>-<NN>-review-prompt.md`:
+  - If the prompt does not exist yet (or regeneration is explicitly requested), it writes and saves the review prompt and stops.
+  - If the prompt already exists, it runs the independent review in a fresh session (refusing to self-review in the session that implemented or fixed the task), never edits source code, tests, or task specs, writes `docs/reviews/m<N>-<NN>-review.md`, updates `docs/progress.md` (`approved` on a clean approval, or `changes requested` when findings exist), and commits only those doc/review updates as `m<N>-<NN> (review):`.
+- **Mode 2, Mode 4, Mode 5, and README updated for the `review` loop.** Mode 2 step 10 and Mode 4 step 8 print `/milestone-tasks review m<N>-<NN>` for a fresh reviewer session; Mode 5 lists `pending` and `changes requested` reviews with their matching commands; the review prompt template clarifies not to edit source code, tests, or task specs unless asked.
+- SECURITY.md supported versions: `1.3.x`.
+
 ## 1.2.0 - 2026-12-11
 
 Milestone 1 (tasks m1-01 to m1-07). The plan and the per-task handoff entries are in [docs/progress.md](https://github.com/iamantonio/milestone-tasks/blob/v1.2.0/docs/progress.md).

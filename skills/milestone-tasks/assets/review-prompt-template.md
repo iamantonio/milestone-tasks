@@ -41,4 +41,4 @@ Report findings ranked by severity (`blocker`, `should-fix`, `nit`). For each fi
 - Suggested fix
 
 End with a verdict: **approve**, or **approve once the blockers are fixed**.
-Report only — do not edit any files unless asked.
+Report only — do not edit source code, tests, or task specs unless asked.

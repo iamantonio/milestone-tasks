@@ -15,7 +15,7 @@ Long coding-agent sessions degrade over time: context fills up, scope creeps, ea
 
 1. **Every milestone starts in a fresh context window.** Planning happens up front in its own session, producing 4–10 dependency-ordered task specs.
 2. **Every task runs in its own fresh context window.** One session never works two tasks, keeping context clean and scope tight.
-3. **Every task ends with an independent code review.** The agent saves a self-contained reviewer prompt — with exact diffs, acceptance criteria, and failure checks — ready to paste into a separate session, plus a structured `fix` loop for addressing findings.
+3. **Every task ends with an independent code review.** The agent saves a self-contained reviewer prompt — with exact diffs, acceptance criteria, and failure checks — that a separate session runs via `/milestone-tasks review <task-id>` (or by pasting the prompt), plus a structured `fix` loop for addressing findings.
 
 Because a fresh session knows nothing except what is on disk, all state flows through plain Markdown files checked into your repository.
 
@@ -27,11 +27,12 @@ flowchart LR
     B --> C["Fresh Session<br/>/milestone-tasks next"]
     C --> D["Implement in scope,<br/>verify with evidence"]
     D --> E["Update progress.md, commit<br/>+ save review prompt"]
-    E --> F["Separate Session<br/>Paste review prompt"]
-    F -->|"Save review"| G["Fresh Session<br/>/milestone-tasks fix m1-01<br/>fix findings or record approval"]
+    E --> F["Fresh Session<br/>/milestone-tasks review m1-01"]
+    F -->|"Blockers or should-fix"| G["Fresh Session<br/>/milestone-tasks fix m1-01"]
     G -->|"Blockers fixed"| F
-    G -->|"Approved + more tasks"| C
-    G -->|"Milestone complete"| H["Fresh Session<br/>/milestone-tasks plan m2"]
+    F -->|"Approved + more tasks"| C
+    G -->|"Fixed + more tasks"| C
+    F -->|"Approved + milestone done"| H["Fresh Session<br/>/milestone-tasks plan m2"]
 ```
 
 ## Installation
@@ -66,7 +67,7 @@ Or install globally across all your VS Code workspaces:
 npx skills add iamantonio/milestone-tasks -a github-copilot -g
 ```
 
-> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. A project install (without `-g`) records the source commit and a `computedHash` of the installed files in `skills-lock.json`. Commit that file, then restore exactly that version elsewhere (for example in CI) with `npx skills install --frozen-lockfile`. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.2.0 https://github.com/iamantonio/milestone-tasks.git`).
+> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. A project install (without `-g`) records the source commit and a `computedHash` of the installed files in `skills-lock.json`. Commit that file, then restore exactly that version elsewhere (for example in CI) with `npx skills install --frozen-lockfile`. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.3.0 https://github.com/iamantonio/milestone-tasks.git`).
 
 #### Option 3: Manual copy (no Node.js required)
 
@@ -148,20 +149,23 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks next
    ```
-   Picks the first ready task (or resumes an `in progress` checkpoint), stays strictly inside `## Scope`, verifies every acceptance criterion with fresh evidence, updates the task file and `docs/progress.md` (promoting durable gotchas), commits code and handoff together (if allowed), saves a review prompt to `docs/reviews/`, and prints the next kickoff line.
+   Picks the first ready task (or resumes an `in progress` checkpoint), stays strictly inside `## Scope`, verifies every acceptance criterion with fresh evidence, updates the task file and `docs/progress.md` (promoting durable gotchas), commits code and handoff together (if allowed), saves a review prompt to `docs/reviews/`, and prints the review and next-task kickoff lines.
 
 4. **Session 3 — Independent code review** *(open a new session)*
-   Paste `docs/reviews/m1-01-review-prompt.md` into a fresh session. The reviewer inspects the diff read-only and returns severity-ranked findings (`blocker`, `should-fix`, `nit`) with a clear verdict.
-   Then save or paste the review into a fresh session and run:
    ```text
-   /milestone-tasks fix m1-01
+   /milestone-tasks review m1-01
    ```
-   - If the verdict is a clean `approve` (no `blocker` or `should-fix` findings), this records the approval: Review becomes `approved` and `docs/progress.md` gets a dated entry naming any deferred nits. No code changes; the doc update is committed on its own.
-   - Otherwise it fixes the findings, re-verifies, and commits. If blockers were fixed, it writes a new review prompt for another review.
+   - Because `docs/reviews/m1-01-review-prompt.md` already exists, the agent runs the independent review without editing source code, tests, or task specs, writes severity-ranked findings (`blocker`, `should-fix`, `nit`) and a verdict to `docs/reviews/m1-01-review.md`, updates `docs/progress.md` (`approved` on a clean approval, or `changes requested` if findings exist), and commits only those doc/review updates.
+   - If `docs/reviews/m1-01-review-prompt.md` does not exist yet (or you ask to regenerate it), the same command writes and saves the prompt and stops so a fresh session can run the review.
+   - If `blocker` or `should-fix` findings are reported (or if you ran the review outside the skill by pasting `docs/reviews/m1-01-review-prompt.md`), open a fresh session and run:
+     ```text
+     /milestone-tasks fix m1-01
+     ```
+     This addresses findings, re-verifies, and commits (writing a new review prompt if blockers were fixed), or records a clean external `approve` without changing code.
 
 5. **Repeat** until every task in `m1` is `done`. After the final task, the agent appends a milestone summary to `docs/progress.md` and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
-> **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
+> **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"review m1-01"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
 
 ## Commands & Modes
 
@@ -186,17 +190,17 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into 4–10 dependency-ordered task files, updates `docs/progress.md`, and stops with the first kickoff line. |
 | `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. |
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
-| `/milestone-tasks review <task-id>` | **Review** | Generates (or regenerates) a standalone, zero-context reviewer prompt for the specified task. |
-| `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. A clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. Otherwise it addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. |
+| `/milestone-tasks review [task-id]` | **Review** | If no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
+| `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. Addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. For an external review run outside the skill, a clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. |
 | `/milestone-tasks status` | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Key Guardrails Built Into the Skill
 
-- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, printing the kickoff line for a clean session instead.
+- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, and Mode 3 refuses to self-review in the session that implemented or fixed the task, printing the kickoff line for a clean session instead.
 - **Pinned `Codebase Patterns & Gotchas`:** Durable invariants, build/test commands, and traps are promoted to the top of `docs/progress.md` right below the status table, so fresh sessions never miss an invariant discovered ten tasks ago.
 - **Verification with fresh evidence:** Acceptance criteria can only be marked passed after running commands *after the final edit* and quoting the actual observed output.
 - **Mid-task checkpointing:** If a task hits context limits or an external blocker halfway through, the agent keeps status `in progress` (or `blocked`), writes a checkpoint note to `docs/progress.md`, and hands off cleanly to a fresh session.
-- **Independent, zero-context code review:** Every review prompt includes the exact diff command, required reading, copied acceptance criteria, quoted design constraints, a standard security/correctness/scope checklist, and a strict read-only verdict format (`approve` or `approve once the blockers are fixed`).
+- **Independent, zero-context code review:** Every review prompt includes the exact diff command, required reading, copied acceptance criteria, quoted design constraints, a standard security/correctness/scope checklist, and a clear verdict format (`approve` or `approve once the blockers are fixed`). Running `/milestone-tasks review` saves `docs/reviews/<task-id>-review.md` and updates `docs/progress.md` without editing source code, tests, or task specs.
 
 ## Files Created in Your Project
 
@@ -211,7 +215,7 @@ your-project/
     │   └── ...
     └── reviews/
         ├── m1-01-review-prompt.md       # Saved zero-context reviewer prompt
-        ├── m1-01-review.md              # Optional: saved reviewer output for `/milestone-tasks fix`
+        ├── m1-01-review.md              # Saved reviewer findings & verdict (written by review, read by fix)
         └── ...
 ```
 
@@ -246,7 +250,10 @@ claude -p "/milestone-tasks next"
 # Codex CLI (Codex picks the skill from a plain-language request)
 codex exec "Use the milestone-tasks skill to start the next task."
 
-# Then run the independent review in another fresh session (pipe via stdin so large diffs stay out of process arguments):
+# Then run the independent review in another fresh session:
+claude -p "/milestone-tasks review m1-01"
+
+# Or, without the skill installed, pipe the saved review prompt via stdin:
 claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-01-review-prompt.md > docs/reviews/m1-01-review.md
 ```
 

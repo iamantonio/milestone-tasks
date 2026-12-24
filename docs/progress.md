@@ -2,6 +2,8 @@
 
 Design doc: [docs/improvements-research.md](improvements-research.md)
 
+**Finish rule:** open a pull request per task, and merge it when its review is settled and checks pass (tags and releases need the owner)
+
 ## Status
 
 | Task | Title | Status | Depends on | Review |
@@ -13,6 +15,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-05 | README per-agent paths and prerequisites | done | m1-04 | fixes applied |
 | m1-06 | Harden validate.py + unit tests | done | m1-04 | fixes applied |
 | m1-07 | v1.2.0 release prep (owner publishes) | done | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | fixes applied |
+| m2-01 | [Run a whole milestone with one command](tasks/m2-01-run-a-milestone.md) | done | m1-07 | fixes applied |
 
 ## Codebase Patterns & Gotchas
 - Validate with `python3 scripts/validate.py` (stdlib only; must exit 0). It enforces version and name agreement across `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version`, so bump all of them together. It also fails unless `CHANGELOG.md` has a `## <version>` heading (optionally `## [<version>]`) for the `plugin.json` version, so add the changelog section in the same change.
@@ -28,6 +31,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - `.claude-plugin/marketplace.json` names the marketplace `iamantonio-milestone-tasks` with one entry `milestone-tasks`, `source: "./"` (the repo root; `claude plugin validate .` accepts it). Install id: `milestone-tasks@iamantonio-milestone-tasks`. `validate.py` checks the entry name equals `plugin.json` `name`, rejects reserved marketplace names and `..`/non-`./` relative sources. Keep the marketplace name equal to `<owner>-<repo>`: Claude Code downloads a GitHub marketplace into a folder of that name and refuses a *different* marketplace claiming it.
 - `validate.py` is now strict (m1-06): SKILL.md frontmatter keys outside the six spec keys fail; every frontmatter value and each `metadata` value must be a YAML *string* (quote `version: "1.2.0"`; an unquoted `1.2` or `true` fails); an unquoted value may not contain `: ` (real YAML rejects it). `plugin.json` keys must be in the Agent Plugins 1.0.0 schema. `plugin.json` and `.claude-plugin/plugin.json` must agree on name, version, description, author, homepage, repository, license and keywords, and the root marketplace entry's `description`/`version` (if set) must match too, so change them together. `docs/` and `.github/` Markdown is link-checked. Run `python3 -m unittest discover -s tests -v` after changing `validate.py`; the tests build their fixture repo in a temp dir (no fixture SKILL.md is committed, so skill installers that scan for SKILL.md don't find a fake skill).
 - Mode 2 and Mode 4 now update docs *before* committing, and the review prompt is written after the commit for `<base>..<task commit>`. Record `**Base:**` in the task file when starting.
+- Behavior changes to SKILL.md can be tried for real: copy the skill into a throwaway git repo's `.claude/skills/`, plant the case (for example a data-loss bug with Review `pending`), and run `claude -p "/milestone-tasks ..." --output-format json`. Judge it by `git log` and the files, not the reply.
 
 ## Log
 
@@ -257,3 +261,29 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - **Fixed (nit 5):** owner pre-step shows the merge commit and asserts the version (`grep -q '"version": "1.2.0"' plugin.json && echo OK`); step 6 is in its own code block.
 - **Acceptance re-run:** `python3 scripts/validate.py` → `Validation passed (38 markdown files checked).`, exit 0; `python3 -m unittest discover -s tests -v` → `Ran 50 tests`, `OK`; `git tag` and `git ls-remote --tags origin` → empty.
 - **Deferred:** None.
+
+### 2026-12-24 — m2-01: Run a whole milestone with one command
+- **Base:** f004644
+- **Built:** Mode 6 (`run <milestone>`), the Finish rule, plan commits in Modes 0 and 1, checkpoint commits in Mode 2, a stop when a task file is missing, version 1.4.0.
+- **Files changed:** `skills/milestone-tasks/SKILL.md`, `skills/milestone-tasks/assets/progress-template.md`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `plugin.json`, `.claude-plugin/plugin.json`, `examples/url-shortener/docs/progress.md`, `docs/tasks/m2-01-run-a-milestone.md`, `docs/progress.md`.
+- **Acceptance** (throwaway repos, Claude Code 2.1.358 with Sonnet, judged from `git log` and the files):
+  - Fix loop: `/milestone-tasks run m1` on a repo whose finished m1-01 truncated the file on a failed save. The review found 2 blockers and 2 should-fix, a fix commit followed, the re-review approved, and m1-02 was built and approved. 281 s.
+  - Stop and resume: that run stopped at m1-03 (the owner picks a layout) but left its checkpoint uncommitted, so a second run would have been refused. Mode 2 step 6 now commits checkpoints. Repeated: the run stopped with `m1-03 (checkpoint)` and a clean tree, and `run m1` with the choice finished the milestone with an approved review and a summary commit.
+  - Missing file: with m1-02's file deleted, the run did not start and named the file.
+  - Plan: `/milestone-tasks plan m2` committed `m2 (plan):`, left an unrelated untracked file alone, and wrote `**Finish rule:** see CLAUDE.md`.
+  - `python3 scripts/validate.py` → `Validation passed (39 markdown files checked).`; `python3 -m unittest discover -s tests` → `Ran 50 tests`, `OK`; `wc -l` on SKILL.md → 198.
+- **Discoveries for next tasks:** step 1 of Mode 6 also takes a `blocked` task the user has answered. That wording was added after the trials, which had already behaved that way.
+- **Open items:** not tried in Codex, Copilot or Gemini, or on a real milestone. (Finish rules that push or merge were tried in the [review](reviews/m2-01-review.md).) Tagging and releasing 1.4.0 needs the owner.
+
+### 2026-12-24 — m2-01 (fix)
+- Review of `f004644..b1ee3c0`: 0 blocker, 4 should-fix, 7 nit, verdict approve ([full review](reviews/m2-01-review.md)). All 11 addressed.
+- **Should-fix 1:** a task now counts as finished only when its Finish rule has been carried out. A failed push, merge or check stops the run, and a resumed run retries it first.
+- **Should-fix 2:** the milestone summary is written in the commit that settles the last review, not before it. The review suggested having the run write it; putting it in that commit avoids a separate summary commit, and so an extra pull request.
+- **Should-fix 3:** settling the Finish rule asks whether the push or merge deploys, and records the approval in the line. A run asks first if the branch seems to deploy.
+- **Should-fix 4:** `SECURITY.md` and `README.md` no longer promise that a run never deploys.
+- **Nits:** push rules from an untrusted branch are ignored; the template asks for the Finish rule; a branch per task for pull request rules; the two-fix limit counts earlier runs; a run commits a leftover review prompt; the README says which fixes get a second review; the out-of-date open item is corrected.
+- **Verified** in throwaway repos with a local bare remote (Claude Code 2.1.358, Sonnet, one run each):
+  - Remote rejecting `main`: `run m1` stopped before m1-02, twice, with nothing forced. Once the remote accepted pushes, the same command pushed m1-01, then built, reviewed and pushed m1-02, with the summary inside `m1-02 (review)`.
+  - `vercel.json` enabling deploys of `main`: the run asked for approval before starting anything.
+  - `python3 scripts/validate.py` → `Validation passed (41 markdown files checked).`; `python3 -m unittest discover -s tests` → `Ran 50 tests`, `OK`.
+- **Not tried:** the branch per task wording, the fix count across runs, and the leftover review prompt.

@@ -1,5 +1,7 @@
 # Project Progress
 
+**Finish rule:** commit only
+
 ## Status
 
 | Task | Title | Status | Depends on | Review |

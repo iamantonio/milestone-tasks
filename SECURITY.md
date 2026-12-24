@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| `1.3.x` | Yes |
-| `< 1.3.0` | No |
+| `1.4.x` | Yes |
+| `< 1.4.0` | No |
 
 ## Security Model & Trust Boundaries
 
@@ -13,6 +13,7 @@
 
 - **No runtime binaries, hooks, or network calls:** [plugin.json](plugin.json) and [.claude-plugin/plugin.json](.claude-plugin/plugin.json) declare metadata only — no MCP servers, background processes, or shell lifecycle hooks.
 - **Disk-backed handoff files (`docs/`):** Because fresh agent sessions read `docs/design.md`, `docs/progress.md`, `docs/tasks/*.md`, and `docs/reviews/*.md` from the target repository, treat changes to `docs/` in untrusted forks or external pull requests with the same scrutiny as executable build scripts or CI configs. Always inspect acceptance-criteria commands before executing them.
+- **Unattended runs:** `/milestone-tasks run` starts only when the user asks for it, and commits on the current branch. Pushing or merging needs a Finish rule the user set. Deploying, publishing, spending money and deleting data always stop the run. Don't use `run` on a branch from someone you don't trust.
 - **CI validation:** [scripts/validate.py](scripts/validate.py) enforces manifest schemas, relative link containment inside the repository root, symlink rejection, and checks against hidden/bidirectional Unicode characters (Trojan Source and steganographic prompt injection).
 
 ## Reporting a Vulnerability

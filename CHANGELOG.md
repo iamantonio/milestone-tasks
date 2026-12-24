@@ -4,6 +4,19 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
+## 1.4.0 - 2026-12-24
+
+### Added
+
+- **Mode 6 (`run <milestone>`)** works through a planned milestone from one session. It starts a fresh subagent for each task, a different one for each review and another for fixes, checks each result on disk, and stops for blocked tasks, scope or design changes, anything that needs the user, and a blocker that survives two fixes. Running it again resumes.
+- **Finish rule**: one line in `docs/progress.md` that says whether commits are also pushed, opened as a pull request or merged. The project's own `CLAUDE.md` or `AGENTS.md` wins, and the default is `commit only`.
+
+### Changed
+
+- **Mode 1 (`plan`) and Mode 0 (`init`) commit what they write**, so a new clone or worktree has the task files. Mode 2 stops if a task's file is missing instead of guessing from its title.
+- **Checkpoints are committed** as `m<N>-<NN> (checkpoint):` when commits are allowed, so an interrupted task can resume from a fresh session or clone.
+- SECURITY.md supported versions: `1.4.x`.
+
 ## 1.3.0 - 2026-12-22
 
 ### Changed

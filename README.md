@@ -169,7 +169,7 @@ Here is a typical cycle across fresh sessions:
    ```
    One session conducts: it starts a fresh subagent for each task, a different one for each review, and another for any fixes. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. Run the same command again to resume. It needs an agent that can start subagents, such as Claude Code.
 
-6. **Repeat** until every task in `m1` is `done`. After the final task, the agent appends a milestone summary to `docs/progress.md` and tells you to open a fresh session for `/milestone-tasks plan m2`.
+6. **Repeat** until every task in `m1` is `done` and reviewed. With the last review settled, the agent appends a milestone summary to `docs/progress.md` and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
 > **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"review m1-01"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
 
@@ -198,7 +198,7 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
 | `/milestone-tasks review [task-id]` | **Review** | If no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
 | `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. Addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. For an external review run outside the skill, a clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. |
-| `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent. Stops for blocked tasks, scope or design changes, anything that needs you, and repeated blockers. Never deploys or publishes. |
+| `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes or merges, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
 | `/milestone-tasks status` | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Key Guardrails Built Into the Skill
@@ -207,7 +207,7 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 - **Pinned `Codebase Patterns & Gotchas`:** Durable invariants, build/test commands, and traps are promoted to the top of `docs/progress.md` right below the status table, so fresh sessions never miss an invariant discovered ten tasks ago.
 - **Verification with fresh evidence:** Acceptance criteria can only be marked passed after running commands *after the final edit* and quoting the actual observed output.
 - **Committed plans:** Planning commits the task files, so a new clone or worktree can start any task.
-- **One finish rule per project:** A `**Finish rule:**` line at the top of `docs/progress.md` says whether finished work is only committed, or also pushed, opened as a pull request, or merged. Rules in your `CLAUDE.md` or `AGENTS.md` win. The default is commit only.
+- **One finish rule per project:** A `**Finish rule:**` line at the top of `docs/progress.md` says whether finished work is only committed, or also pushed, opened as a pull request, or merged. Rules in your `CLAUDE.md` or `AGENTS.md` win. The default is commit only. Fixes for `should-fix` findings are merged without a second review; only a fixed `blocker` gets one. If pushing to a branch deploys it, say in the rule whether you approve that.
 - **Mid-task checkpointing:** If a task hits context limits or an external blocker halfway through, the agent keeps status `in progress` (or `blocked`), writes a checkpoint note to `docs/progress.md`, commits it with the work so far (if allowed), and hands off cleanly to a fresh session.
 - **Independent, zero-context code review:** Every review prompt includes the exact diff command, required reading, copied acceptance criteria, quoted design constraints, a standard security/correctness/scope checklist, and a clear verdict format (`approve` or `approve once the blockers are fixed`). Running `/milestone-tasks review` saves `docs/reviews/<task-id>-review.md` and updates `docs/progress.md` without editing source code, tests, or task specs.
 

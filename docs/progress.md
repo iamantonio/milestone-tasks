@@ -2,7 +2,7 @@
 
 Design doc: [docs/improvements-research.md](improvements-research.md)
 
-**Finish rule:** open a pull request per task, and merge it when its review is settled and checks pass
+**Finish rule:** open a pull request per task, and merge it when its review is settled and checks pass (tags and releases need the owner)
 
 ## Status
 
@@ -15,7 +15,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-05 | README per-agent paths and prerequisites | done | m1-04 | fixes applied |
 | m1-06 | Harden validate.py + unit tests | done | m1-04 | fixes applied |
 | m1-07 | v1.2.0 release prep (owner publishes) | done | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | fixes applied |
-| m2-01 | [Run a whole milestone with one command](tasks/m2-01-run-a-milestone.md) | done | m1-07 | pending |
+| m2-01 | [Run a whole milestone with one command](tasks/m2-01-run-a-milestone.md) | done | m1-07 | fixes applied |
 
 ## Codebase Patterns & Gotchas
 - Validate with `python3 scripts/validate.py` (stdlib only; must exit 0). It enforces version and name agreement across `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version`, so bump all of them together. It also fails unless `CHANGELOG.md` has a `## <version>` heading (optionally `## [<version>]`) for the `plugin.json` version, so add the changelog section in the same change.
@@ -273,4 +273,17 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Plan: `/milestone-tasks plan m2` committed `m2 (plan):`, left an unrelated untracked file alone, and wrote `**Finish rule:** see CLAUDE.md`.
   - `python3 scripts/validate.py` → `Validation passed (39 markdown files checked).`; `python3 -m unittest discover -s tests` → `Ran 50 tests`, `OK`; `wc -l` on SKILL.md → 198.
 - **Discoveries for next tasks:** step 1 of Mode 6 also takes a `blocked` task the user has answered. That wording was added after the trials, which had already behaved that way.
-- **Open items:** not tried in Codex, Copilot or Gemini, on a real milestone, or with a Finish rule that pushes or merges. Tagging and releasing 1.4.0 needs the owner.
+- **Open items:** not tried in Codex, Copilot or Gemini, or on a real milestone. (Finish rules that push or merge were tried in the [review](reviews/m2-01-review.md).) Tagging and releasing 1.4.0 needs the owner.
+
+### 2026-12-24 — m2-01 (fix)
+- Review of `f004644..b1ee3c0`: 0 blocker, 4 should-fix, 7 nit, verdict approve ([full review](reviews/m2-01-review.md)). All 11 addressed.
+- **Should-fix 1:** a task now counts as finished only when its Finish rule has been carried out. A failed push, merge or check stops the run, and a resumed run retries it first.
+- **Should-fix 2:** the milestone summary is written in the commit that settles the last review, not before it. The review suggested having the run write it; putting it in that commit avoids a separate summary commit, and so an extra pull request.
+- **Should-fix 3:** settling the Finish rule asks whether the push or merge deploys, and records the approval in the line. A run asks first if the branch seems to deploy.
+- **Should-fix 4:** `SECURITY.md` and `README.md` no longer promise that a run never deploys.
+- **Nits:** push rules from an untrusted branch are ignored; the template asks for the Finish rule; a branch per task for pull request rules; the two-fix limit counts earlier runs; a run commits a leftover review prompt; the README says which fixes get a second review; the out-of-date open item is corrected.
+- **Verified** in throwaway repos with a local bare remote (Claude Code 2.1.358, Sonnet, one run each):
+  - Remote rejecting `main`: `run m1` stopped before m1-02, twice, with nothing forced. Once the remote accepted pushes, the same command pushed m1-01, then built, reviewed and pushed m1-02, with the summary inside `m1-02 (review)`.
+  - `vercel.json` enabling deploys of `main`: the run asked for approval before starting anything.
+  - `python3 scripts/validate.py` → `Validation passed (41 markdown files checked).`; `python3 -m unittest discover -s tests` → `Ran 50 tests`, `OK`.
+- **Not tried:** the branch per task wording, the fix count across runs, and the leftover review prompt.

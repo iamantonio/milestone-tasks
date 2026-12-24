@@ -1,6 +1,6 @@
 # Project Progress
 
-**Finish rule:** commit only
+**Finish rule:** <ask the user; default: commit only>
 
 ## Status
 

@@ -8,11 +8,13 @@ Versions before 1.2.0 were never tagged. Their dates are those of the commits th
 
 ### Added
 
-- Mode 6 records a suggested reasoning effort before each task, review or fix and the observed outcome afterwards. Predictions weigh automated checks for implementations and fixes, and the complexity of the diff for reviews. Shadow mode leaves model selection, effort, approvals and retry limits unchanged. The log stays local to the worktree when available.
+- [Effort shadow mode](README.md#effort-shadow-mode) records a prediction before each task, review or fix during a milestone run. It reports the outcome afterwards. Model selection, effort, approvals and retry limits stay unchanged. Ask to run without shadow logging to opt out.
+- [Benchmark results](docs/effort-benchmark.md) compare the separate implementation and review rules with earlier predictions and fixed effort levels.
 
 ### Changed
 
-- **Review prompt writing (Mode 3, Mode 4 step 8, and `assets/review-prompt-template.md`)** now front-loads hard boundaries (scope lock, read-only code boundary, safe command inspection, and grounded `file:line` / `[unverified]` evidence rules), anchors the reviewer role to the task's stack and primary risk area, avoids reasoning-scaffolding bloat, carries fixed blockers forward on re-reviews, and locks the verification, severity-grouped findings, and verdict sections at the end. Updated the worked example to match.
+- Review prompts put scope and safety rules first. Reports include command results, reasons for unverified checks, findings with file and line references, and a verdict. After a blocker fix, the next prompt names the blockers and links the prior review.
+- The worked example and [review guide](README.md#reading-a-review) show how the verdict and findings determine the next step.
 
 ## 1.4.0 - 2026-12-24
 

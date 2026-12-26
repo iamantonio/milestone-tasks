@@ -18,6 +18,8 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m2-01 | [Run a whole milestone with one command](tasks/m2-01-run-a-milestone.md) | done | m1-07 | fixes applied |
 
 ## Codebase Patterns & Gotchas
+- [Effort shadow mode](../README.md#effort-shadow-mode) is advisory during Mode 6. Keep its records outside tracked files. Use task and review state for resumption. See the [historical comparison](effort-benchmark.md) before revisiting automatic selection.
+- [Review verdicts and workflow status](../README.md#reading-a-review) answer different questions. With zero blockers, the verdict is `approve`. A should-fix item still sets Review to `changes requested`. Only a blocker fix requires a fresh re-review.
 - Validate with `python3 scripts/validate.py` (stdlib only; must exit 0). It enforces version and name agreement across `plugin.json`, `.claude-plugin/plugin.json` and the SKILL.md `metadata.version`, so bump all of them together. It also fails unless `CHANGELOG.md` has a `## <version>` heading (optionally `## [<version>]`) for the `plugin.json` version, so add the changelog section in the same change.
 - The repo is zero-dependency: no `pip` or npm dependencies in the shipped skill or in `scripts/`.
 - SKILL.md frontmatter may use only the Agent Skills spec keys: `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`. Other keys break claude.ai upload and `package_skill.py`.
@@ -287,3 +289,11 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - `vercel.json` enabling deploys of `main`: the run asked for approval before starting anything.
   - `python3 scripts/validate.py` → `Validation passed (41 markdown files checked).`; `python3 -m unittest discover -s tests` → `Ran 50 tests`, `OK`.
 - **Not tried:** the branch per task wording, the fix count across runs, and the leftover review prompt.
+
+### 2026-12-26 — 1.5.0 development update
+
+- `98d354e` added prediction and outcome records to milestone runs. `6851a55` separated implementation and fix predictions from review predictions. The two local trials each recorded a Medium prediction for the task or fix and High for its independent review. Both reviews approved. The host did not report launch settings, so the records say `unknown`.
+- [Benchmark results](effort-benchmark.md) cover 84 measured attempts, one supplemental review and 30 predictions. Automatic selection remains disabled.
+- `50a5ab6` revised review prompts and the [worked example](../examples/url-shortener/docs/reviews/m1-01-review-prompt.md). The effort comparison used the earlier prompts. It does not measure the effect of that revision.
+- `python3 scripts/validate.py` passed with 42 Markdown files. `python3 -m unittest discover -s tests` passed all 50 tests with PyYAML installed. The Python 3.12 run without PyYAML passed 48 and skipped two optional comparisons.
+- The manifests and skill identify 1.5.0. Tagging and publishing remain separate owner actions.

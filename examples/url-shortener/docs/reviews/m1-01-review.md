@@ -1,12 +1,12 @@
 # Review — m1-01: SQLite storage & short-code generator
 
-Reviewed commit `a4f91c2` against `docs/design.md`, `docs/tasks/m1-01-storage-and-shortener.md`, and `docs/progress.md`.
+Illustrative review of `git diff 7d3e0b1..a4f91c2` against `docs/design.md`, `docs/tasks/m1-01-storage-and-shortener.md`, and `docs/progress.md`.
 
 ## Verification
-- Re-ran `pytest -q`: **14 passed in 0.18s**.
-- Confirmed `validate_url` rejects `javascript:`, `data:`, `file:`, empty hostnames, and URLs > 2,048 chars.
-- Confirmed `LinkStore.init_db()` enables `PRAGMA journal_mode=WAL` and `PRAGMA busy_timeout=5000`.
-- Audited all SQL statements in `src/shorty/storage.py`: every query uses `?` bindings; zero string interpolation.
+- `pytest -q` passed all 14 tests in 0.18 seconds, including collision retries and click counting.
+- `pytest -q tests/test_codes.py -k rejects` passed 6 cases covering unsafe schemes, an empty hostname, an overlong URL and whitespace-only input.
+- `pytest -q tests/test_storage.py -k wal` passed 1 test confirming WAL mode.
+- `grep -nE 'execute\(f|%s|\.format\(' src/shorty/storage.py` returned no matches. Manual inspection of every SQL call in that file confirmed that it binds input values with `?` placeholders.
 
 ## Findings
 
@@ -18,8 +18,8 @@ None.
 
 ### Nits
 - **`src/shorty/codes.py:18`** — Docstring typo: `"bas62"` instead of `"base62"`.
-  - **Failure scenario:** None (documentation only).
+  - **Failure scenario:** A developer searching for `base62` misses the generator’s docstring.
   - **Suggested fix:** Change `"bas62"` to `"base62"` when next touching `codes.py`.
 
 ## Verdict
-**Approve.** All acceptance criteria and design constraints hold, scope is clean, and `LinkStore.resolve_and_count()` gives `m1-02` an atomic redirect + counter primitive.
+**`approve`**

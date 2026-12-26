@@ -14,7 +14,7 @@
 - Run unit tests with `pytest -q` (uses temporary `tmp_path` SQLite DBs; never writes to repo root).
 - `LinkStore.init_db()` enables `PRAGMA journal_mode=WAL` and `PRAGMA busy_timeout=5000`; callers must invoke `init_db()` once on startup.
 - `validate_url()` strips surrounding whitespace before checking scheme and rejects URLs without a hostname (e.g. `https://`).
-- `LinkStore.create_link()` retries up to 5 times on `sqlite3.IntegrityError` (short-code collision) before raising `CodeGenerationError`.
+- `LinkStore.create_link()` retries up to 5 times only when a short-code collision violates the unique constraint before raising `CodeGenerationError`.
 
 ## Log
 
@@ -34,4 +34,4 @@
 - **Open items:** None.
 
 ### 2026-04-01 — m1-01 review approved
-- Independent reviewer verified commit `a4f91c2`: 0 blockers, 0 should-fix, 1 nit (docstring typo in `codes.py`, deferred). Verdict: **approve**.
+- Independent reviewer verified `7d3e0b1..a4f91c2`: 0 blockers, 0 should-fix, 1 nit (docstring typo in `codes.py`, deferred). Verdict: **approve**.

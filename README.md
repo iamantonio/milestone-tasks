@@ -17,7 +17,7 @@ Long coding-agent sessions degrade over time: context fills up, scope creeps, ea
 2. **Every task runs in its own fresh context window.** One session never works two tasks, keeping context clean and scope tight.
 3. **Every task ends with an independent code review.** The agent saves a self-contained reviewer prompt — with exact diffs, acceptance criteria, and failure checks — that a separate session runs via `/milestone-tasks review <task-id>` (or by pasting the prompt), plus a structured `fix` loop for addressing findings.
 
-Because a fresh session knows nothing except what is on disk, all state flows through plain Markdown files checked into your repository.
+The task specs, progress log and reviews carry the handoff between sessions. The optional [effort log](#effort-shadow-mode) stays local and never controls the workflow.
 
 ## Workflow at a Glance
 
@@ -31,7 +31,8 @@ flowchart LR
     F -->|"Blockers or should-fix"| G["Fresh Session<br/>/milestone-tasks fix m1-01"]
     G -->|"Blockers fixed"| F
     F -->|"Approved + more tasks"| C
-    G -->|"Fixed + more tasks"| C
+    G -->|"Should-fix only + more tasks"| C
+    G -->|"Should-fix only + milestone done"| H
     F -->|"Approved + milestone done"| H["Fresh Session<br/>/milestone-tasks plan m2"]
 ```
 
@@ -67,7 +68,7 @@ Or install globally across all your VS Code workspaces:
 npx skills add iamantonio/milestone-tasks -a github-copilot -g
 ```
 
-> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. A project install (without `-g`) records the source commit and a `computedHash` of the installed files in `skills-lock.json`. Commit that file, then restore exactly that version elsewhere (for example in CI) with `npx skills install --frozen-lockfile`. In locked-down environments, prefer **Option 3 (Manual copy)** from an audited release tag or commit SHA (e.g. `git clone --branch v1.4.0 https://github.com/iamantonio/milestone-tasks.git`).
+> **Supply-chain tip:** `npx skills` fetches the latest CLI from npm and installs from the repository's default branch. A project install (without `-g`) records the source commit and a `computedHash` of the installed files in `skills-lock.json`. Commit that file, then restore exactly that version elsewhere (for example in CI) with `npx skills install --frozen-lockfile`. In locked-down environments, prefer **Option 3 (Manual copy)** from a commit you have audited. Clone the repository, check out the full commit SHA with `git checkout --detach <commit-sha>`, then copy the skill folder.
 
 #### Option 3: Manual copy (no Node.js required)
 
@@ -155,7 +156,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks review m1-01
    ```
-   - Because `docs/reviews/m1-01-review-prompt.md` already exists, the agent runs the independent review without editing source code, tests, or task specs, writes severity-ranked findings (`blocker`, `should-fix`, `nit`) and a verdict to `docs/reviews/m1-01-review.md`, updates `docs/progress.md` (`approved` on a clean approval, or `changes requested` if findings exist), and commits only those doc/review updates.
+   - Because `docs/reviews/m1-01-review-prompt.md` already exists, the agent runs the independent review without editing source code, tests, or task specs, writes severity-ranked findings (`blocker`, `should-fix`, `nit`) and a verdict to `docs/reviews/m1-01-review.md`, updates `docs/progress.md` (`approved` on a clean approval, including deferred nits, or `changes requested` for blockers or should-fix items), and commits only those doc/review updates.
    - If `docs/reviews/m1-01-review-prompt.md` does not exist yet (or you ask to regenerate it), the same command writes and saves the prompt and stops so a fresh session can run the review.
    - If `blocker` or `should-fix` findings are reported (or if you ran the review outside the skill by pasting `docs/reviews/m1-01-review-prompt.md`), open a fresh session and run:
      ```text
@@ -167,7 +168,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks run m1
    ```
-   One session conducts: it starts a fresh subagent for each task, a different one for each review, and another for any fixes. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. Run the same command again to resume. It needs an agent that can start subagents, such as Claude Code.
+   Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. It records [effort predictions](#effort-shadow-mode) without changing your settings. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. Run the same command again to resume. It needs an agent that can start subagents, such as Claude Code.
 
 6. **Repeat** until every task in `m1` is `done` and reviewed. With the last review settled, the agent appends a milestone summary to `docs/progress.md` and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
@@ -201,19 +202,44 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes or merges, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
 | `/milestone-tasks status` | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
+### Reading a review
+
+The [review prompt](skills/milestone-tasks/assets/review-prompt-template.md) defines the scope, the change to inspect and the checks to run. The reviewer leaves source files, tests and task specs untouched. For each acceptance check, **Verification** gives the command and result or marks it `[unverified]` with a reason. **Findings** groups issues by severity, with a verified file and line, a failure scenario and a suggested fix.
+
+The **Verdict** depends on blockers. The **Review** column in the progress log also accounts for should-fix findings.
+
+| Findings | Verdict | Review | Next step |
+| --- | --- | --- | --- |
+| None or nits only | `approve` | `approved` | Record deferred nits and continue. |
+| Should-fix items without blockers | `approve` | `changes requested` | Run `fix` and recheck the acceptance criteria. |
+| One or more blockers | `approve once the blockers are fixed` | `changes requested` | Run `fix`, then review the fix in a fresh session. |
+
+After a blocker fix, the new prompt links the prior review, names the blockers and identifies what to retest. The reviewer compares the pre-fix commit with the fix commit and checks for regressions. See the [example prompt](examples/url-shortener/docs/reviews/m1-01-review-prompt.md) and [example report](examples/url-shortener/docs/reviews/m1-01-review.md).
+
 ### Effort shadow mode
 
 During `run`, the conductor predicts a reasoning effort for each task, review and fix before starting it. **Predictions never change the model or effort.** Your normal settings and explicit overrides still apply. Ask to run without shadow logging to opt out. Standalone commands are unchanged.
 
-The conductor reports each prediction and result in the conversation. When possible it also appends a local TSV log outside the tracked files. To see it in this worktree, run:
+To skip predictions and logging for a single run, use a plain-language request.
+
+```text
+Use milestone-tasks to run m1 without shadow logging.
+```
+
+The conductor reports each prediction and result in the conversation. When the Git metadata directory is safe and writable, it also appends a tab-separated log for this worktree. If the file is unavailable, the conversation is the only record.
+
+Run this command from the repository root to read an existing log.
 
 ```sh
-cat "$(git rev-parse --git-path milestone-tasks-shadow.tsv)"
+log=$(git rev-parse --git-path milestone-tasks-shadow.tsv) &&
+  test -f "$log" && test ! -L "$log" && cat "$log"
 ```
 
 Each row starts with UTC time, attempt ID, task ID and step. A `predict` row adds the suggested effort and reason. A `result` row adds the outcome, resolved model and resolved effort. Missing launch metadata is `unknown`. Match rows by attempt ID. An interrupted attempt may have only a prediction. The log never controls resumption or approval.
 
 The [decision rules](skills/milestone-tasks/SKILL.md#effort-shadow-mode) separate writing code from checking it. Bounded implementations and fixes with a clear automated regression check get a Medium prediction. Ambiguous or weakly tested work gets High. Reviews start at High and move to Extra High for complex interactions or unclear scope. Max requires comparative evidence of a benefit on similar work. A successful High run with a Medium prediction cannot establish that Medium would have succeeded.
+
+The [historical benchmark](docs/effort-benchmark.md) compares these predictions with fixed effort levels on the same tasks. Automatic effort selection remains disabled.
 
 ### Key Guardrails Built Into the Skill
 
@@ -246,7 +272,7 @@ If your project already uses its own conventions (such as another docs folder or
 
 ## Worked Example & Starter Templates
 
-Browse a complete miniature project in [`examples/url-shortener/docs/`](examples/url-shortener/docs/) to see how the files fit together in practice:
+The [Shorty example](examples/url-shortener/docs/) shows the handoff from planning through one approved task. The source paths, commit IDs and test output illustrate a fictional project.
 
 - [Design doc (`design.md`)](examples/url-shortener/docs/design.md)
 - [Progress log with pinned gotchas (`progress.md`)](examples/url-shortener/docs/progress.md)
@@ -287,18 +313,22 @@ claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-
 ```text
 .
 ├── README.md
+├── CHANGELOG.md                             # Version history
 ├── LICENSE
 ├── SECURITY.md                              # Vulnerability reporting & security model
 ├── plugin.json                              # Agent Plugins 1.0 manifest (VS Code / Copilot)
 ├── .claude-plugin/
+│   ├── marketplace.json                     # Claude Code marketplace entry
 │   └── plugin.json                          # Claude Code plugin manifest
 ├── .github/
 │   └── workflows/
 │       └── validate.yml                     # CI check for manifests, frontmatter, and links
+├── docs/                                    # Project history and benchmark results
+├── tests/                                   # Validator unit tests
 ├── scripts/
 │   └── validate.py                          # Zero-dependency validation script
 ├── examples/
-│   └── url-shortener/                       # End-to-end worked example
+│   └── url-shortener/                       # Worked handoff and review
 └── skills/
     └── milestone-tasks/
         ├── SKILL.md                         # Skill definition and agent instructions
@@ -309,7 +339,10 @@ claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-
 
 ```bash
 python3 scripts/validate.py
+python3 -m unittest discover -s tests -v
 ```
+
+CI runs both commands on Python 3.12. Two optional parser comparisons run when PyYAML is installed.
 
 ## License
 

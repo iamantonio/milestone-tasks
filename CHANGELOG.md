@@ -10,6 +10,10 @@ Versions before 1.2.0 were never tagged. Their dates are those of the commits th
 
 - Mode 6 records a suggested reasoning effort before each task, review or fix and the observed outcome afterwards. Predictions weigh automated checks for implementations and fixes, and the complexity of the diff for reviews. Shadow mode leaves model selection, effort, approvals and retry limits unchanged. The log stays local to the worktree when available.
 
+### Changed
+
+- **Review prompt writing (Mode 3, Mode 4 step 8, and `assets/review-prompt-template.md`)** now front-loads hard boundaries (scope lock, read-only code boundary, safe command inspection, and grounded `file:line` / `[unverified]` evidence rules), anchors the reviewer role to the task's stack and primary risk area, avoids reasoning-scaffolding bloat, carries fixed blockers forward on re-reviews, and locks the verification, severity-grouped findings, and verdict sections at the end. Updated the worked example to match.
+
 ## 1.4.0 - 2026-12-24
 
 ### Added

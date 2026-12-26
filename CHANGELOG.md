@@ -8,7 +8,7 @@ Versions before 1.2.0 were never tagged. Their dates are those of the commits th
 
 ### Added
 
-- Mode 6 records a suggested reasoning effort before each task, review or fix and the observed outcome afterwards. Shadow mode leaves model selection, effort, approvals and retry limits unchanged. The log stays local to the worktree when available.
+- Mode 6 records a suggested reasoning effort before each task, review or fix and the observed outcome afterwards. Predictions weigh automated checks for implementations and fixes, and the complexity of the diff for reviews. Shadow mode leaves model selection, effort, approvals and retry limits unchanged. The log stays local to the worktree when available.
 
 ## 1.4.0 - 2026-12-24
 

@@ -213,7 +213,7 @@ cat "$(git rev-parse --git-path milestone-tasks-shadow.tsv)"
 
 Each row starts with UTC time, attempt ID, task ID and step. A `predict` row adds the suggested effort and reason. A `result` row adds the outcome, resolved model and resolved effort. Missing launch metadata is `unknown`. Match rows by attempt ID. An interrupted attempt may have only a prediction. The log never controls resumption or approval.
 
-The [decision rules](skills/milestone-tasks/SKILL.md#effort-shadow-mode) default to High and reserve Medium for low-impact work with a reliable check. Seeing a successful High run with a Medium prediction cannot establish that Medium would have succeeded.
+The [decision rules](skills/milestone-tasks/SKILL.md#effort-shadow-mode) separate writing code from checking it. Bounded implementations and fixes with a clear automated regression check get a Medium prediction. Ambiguous or weakly tested work gets High. Reviews start at High and move to Extra High for complex interactions or unclear scope. Max requires comparative evidence of a benefit on similar work. A successful High run with a Medium prediction cannot establish that Medium would have succeeded.
 
 ### Key Guardrails Built Into the Skill
 

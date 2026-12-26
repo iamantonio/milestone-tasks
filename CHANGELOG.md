@@ -4,6 +4,12 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
+## 1.5.0 - Unreleased
+
+### Added
+
+- Mode 6 records a suggested reasoning effort before each task, review or fix and the observed outcome afterwards. Shadow mode leaves model selection, effort, approvals and retry limits unchanged. The log stays local to the worktree when available.
+
 ## 1.4.0 - 2026-12-24
 
 ### Added

@@ -201,6 +201,20 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes or merges, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
 | `/milestone-tasks status` | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
+### Effort shadow mode
+
+During `run`, the conductor predicts a reasoning effort for each task, review and fix before starting it. **Predictions never change the model or effort.** Your normal settings and explicit overrides still apply. Ask to run without shadow logging to opt out. Standalone commands are unchanged.
+
+The conductor reports each prediction and result in the conversation. When possible it also appends a local TSV log outside the tracked files. To see it in this worktree, run:
+
+```sh
+cat "$(git rev-parse --git-path milestone-tasks-shadow.tsv)"
+```
+
+Each row starts with UTC time, attempt ID, task ID and step. A `predict` row adds the suggested effort and reason. A `result` row adds the outcome, resolved model and resolved effort. Missing launch metadata is `unknown`. Match rows by attempt ID. An interrupted attempt may have only a prediction. The log never controls resumption or approval.
+
+The [decision rules](skills/milestone-tasks/SKILL.md#effort-shadow-mode) default to High and reserve Medium for low-impact work with a reliable check. Seeing a successful High run with a Medium prediction cannot establish that Medium would have succeeded.
+
 ### Key Guardrails Built Into the Skill
 
 - **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, and Mode 3 refuses to self-review in the session that implemented or fixed the task, printing the kickoff line for a clean session instead.

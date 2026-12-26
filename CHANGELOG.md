@@ -4,10 +4,11 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
-## 1.5.0 - Unreleased
+## 1.5.0 - 2026-12-26
 
 ### Added
 
+- A [plugin icon](.claude-plugin/icon.png) for the Claude Code directory.
 - [Effort shadow mode](README.md#effort-shadow-mode) records a prediction before each task, review or fix during a milestone run. It reports the outcome afterwards. Model selection, effort, approvals and retry limits stay unchanged. Ask to run without shadow logging to opt out.
 - [Benchmark results](docs/effort-benchmark.md) compare the separate implementation and review rules with earlier predictions and fixed effort levels.
 

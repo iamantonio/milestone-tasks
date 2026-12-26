@@ -318,6 +318,7 @@ claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-
 ├── SECURITY.md                              # Vulnerability reporting & security model
 ├── plugin.json                              # Agent Plugins 1.0 manifest (VS Code / Copilot)
 ├── .claude-plugin/
+│   ├── icon.png                              # Claude Code directory icon
 │   ├── marketplace.json                     # Claude Code marketplace entry
 │   └── plugin.json                          # Claude Code plugin manifest
 ├── .github/

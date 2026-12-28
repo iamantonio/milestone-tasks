@@ -72,7 +72,7 @@ npx skills add iamantonio/milestone-tasks -a github-copilot -g
 
 #### Option 3: Manual copy (no Node.js required)
 
-Copy [`skills/milestone-tasks/`](skills/milestone-tasks/) to one of VS Code's auto-discovered skill folders:
+Copy the whole [`skills/milestone-tasks/`](skills/milestone-tasks/) folder, not just `SKILL.md`, to one of VS Code's auto-discovered skill folders:
 
 | Scope | Destination path |
 | --- | --- |
@@ -112,7 +112,7 @@ Run `/skills list` in a session to confirm it loaded. Free-tier and Google One u
 
 #### Manual installation
 
-Copy [`skills/milestone-tasks/`](skills/milestone-tasks/) into your agent's skills directory:
+Copy the whole [`skills/milestone-tasks/`](skills/milestone-tasks/) folder, not just `SKILL.md`, into your agent's skills directory:
 
 | Agent / Environment | Destination path |
 | --- | --- |
@@ -237,7 +237,7 @@ log=$(git rev-parse --git-path milestone-tasks-shadow.tsv) &&
 
 Each row starts with UTC time, attempt ID, task ID and step. A `predict` row adds the suggested effort and reason. A `result` row adds the outcome, resolved model and resolved effort. Missing launch metadata is `unknown`. Match rows by attempt ID. An interrupted attempt may have only a prediction. The log never controls resumption or approval.
 
-The [decision rules](skills/milestone-tasks/SKILL.md#effort-shadow-mode) separate writing code from checking it. Bounded implementations and fixes with a clear automated regression check get a Medium prediction. Ambiguous or weakly tested work gets High. Reviews start at High and move to Extra High for complex interactions or unclear scope. Max requires comparative evidence of a benefit on similar work. A successful High run with a Medium prediction cannot establish that Medium would have succeeded.
+The [decision rules](skills/milestone-tasks/references/effort-shadow-mode.md) separate writing code from checking it. Bounded implementations and fixes with a clear automated regression check get a Medium prediction. Ambiguous or weakly tested work gets High. Reviews start at High and move to Extra High for complex interactions or unclear scope. Max requires comparative evidence of a benefit on similar work. A successful High run with a Medium prediction cannot establish that Medium would have succeeded.
 
 The [historical benchmark](docs/effort-benchmark.md) compares these predictions with fixed effort levels on the same tasks. Automatic effort selection remains disabled.
 
@@ -332,7 +332,8 @@ claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-
 │   └── url-shortener/                       # Worked handoff and review
 └── skills/
     └── milestone-tasks/
-        ├── SKILL.md                         # Skill definition and agent instructions
+        ├── SKILL.md                         # Shared rules and a table of modes, loaded on every use
+        ├── references/                      # Instructions for one mode each, read only when that mode runs
         └── assets/                          # Starter templates (progressive disclosure)
 ```
 

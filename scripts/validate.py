@@ -42,6 +42,10 @@ PLUGIN_JSON_KEYS = frozenset({
 PLUGIN_JSON_STRING_KEYS = ("name", "version", "description", "homepage", "repository", "license")
 AUTHOR_KEYS = frozenset({"name", "email", "url"})
 # Fields that plugin.json and .claude-plugin/plugin.json both carry and must keep equal.
+# Codex loads at most this many bytes of the SKILL.md of a plugin-installed skill
+# (MAX_SKILL_PROMPT_BYTES in openai/codex codex-rs/ext/skills/src/render.rs).
+MAX_SKILL_MD_BYTES = 8000
+
 SHARED_MANIFEST_FIELDS = (
     "name", "version", "description", "author", "homepage", "repository", "license", "keywords",
 )
@@ -411,31 +415,54 @@ def unfenced_lines(text: str):
             yield lineno, line
 
 
+def link_targets(text: str):
+    """Yield (line number, target) for Markdown links outside code."""
+    for lineno, line in unfenced_lines(text):
+        for match in LINK_RE.finditer(INLINE_CODE_RE.sub("", line)):
+            yield lineno, match.group(1).strip()
+
+
+def check_references(skill_dir: Path, root: Path, skill_text: str, errors: list[str]) -> None:
+    """Every file in references/ sits directly in it and is linked from SKILL.md."""
+    references = skill_dir / "references"
+    if not references.is_dir():
+        return
+    linked = {(skill_dir / target.split("#", 1)[0]).resolve() for _, target in link_targets(skill_text)}
+    for path in sorted(p for p in references.rglob("*") if p.is_file()):
+        if path.parent != references:
+            errors.append(f"{rel(path, root)}: references must be one level deep")
+        elif path.resolve() not in linked:
+            errors.append(f"{rel(path, root)}: not linked from SKILL.md")
+
+
 def check_links(md_file: Path, root: Path, errors: list[str]) -> None:
     text = md_file.read_text(encoding="utf-8")
     md_rel = rel(md_file, root)
-    for lineno, line in unfenced_lines(text):
-        scrubbed_line = INLINE_CODE_RE.sub("", line)
-        for match in LINK_RE.finditer(scrubbed_line):
-            target = match.group(1).strip()
-            if (
-                not target
-                or target.startswith(("http://", "https://", "mailto:", "#"))
-                or "<" in target
-            ):
-                continue
-            path_part = target.split("#", 1)[0].strip()
-            if not path_part:
-                continue
-            if Path(path_part).is_absolute() or WIN_ABS_RE.match(path_part):
-                errors.append(f"{md_rel}:{lineno}: absolute link path not allowed -> {target}")
-                continue
-            resolved = (md_file.parent / path_part).resolve()
-            if not resolved.is_relative_to(root):
-                errors.append(f"{md_rel}:{lineno}: link escapes repository root -> {target}")
-                continue
-            if not resolved.exists():
-                errors.append(f"{md_rel}:{lineno}: broken link -> {target}")
+    parts = md_file.relative_to(root).parts
+    # A skill is installed by copying its folder, so its links must not leave it.
+    skill_dir = root / parts[0] / parts[1] if parts[0] == "skills" and len(parts) > 2 else None
+    for lineno, target in link_targets(text):
+        if (
+            not target
+            or target.startswith(("http://", "https://", "mailto:", "#"))
+            or "<" in target
+        ):
+            continue
+        path_part = target.split("#", 1)[0].strip()
+        if not path_part:
+            continue
+        if Path(path_part).is_absolute() or WIN_ABS_RE.match(path_part):
+            errors.append(f"{md_rel}:{lineno}: absolute link path not allowed -> {target}")
+            continue
+        resolved = (md_file.parent / path_part).resolve()
+        if not resolved.is_relative_to(root):
+            errors.append(f"{md_rel}:{lineno}: link escapes repository root -> {target}")
+            continue
+        if skill_dir and not resolved.is_relative_to(skill_dir):
+            errors.append(f"{md_rel}:{lineno}: link leaves the skill folder -> {target}")
+            continue
+        if not resolved.exists():
+            errors.append(f"{md_rel}:{lineno}: broken link -> {target}")
 
 
 def check_repo_hygiene(root: Path, errors: list[str]) -> None:
@@ -615,6 +642,12 @@ def check_skill(skill_dir: Path, root: Path, plugin_version: str | None, errors:
     line_count = len(text.splitlines())
     if line_count > 500:
         errors.append(f"{md_rel}: {line_count} lines exceeds 500-line guideline")
+    byte_count = len(skill_md.read_bytes())
+    if byte_count >= MAX_SKILL_MD_BYTES:
+        errors.append(
+            f"{md_rel}: {byte_count} bytes; keep it under {MAX_SKILL_MD_BYTES} (Codex cuts plugin skills there)"
+        )
+    check_references(skill_dir, root, text, errors)
     try:
         fields = parse_frontmatter(text)
     except FrontmatterError as exc:

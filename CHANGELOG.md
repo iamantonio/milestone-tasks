@@ -4,6 +4,19 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
+## 1.6.0 - 2026-12-28
+
+### Changed
+
+- **A session loads only the instructions for the mode it runs.** `SKILL.md` keeps the shared rules and a table that names the file to read for each command. Each mode now has its own file in [references/](skills/milestone-tasks/references/). Commands and workflow rules are unchanged.
+- `SKILL.md` drops from 30,247 bytes to about 7,500, which fits the 8,000 bytes Codex loads from a skill installed as a plugin.
+- Manual installs must copy the whole `skills/milestone-tasks/` folder. If a reference file is missing, the skill says so and stops.
+- SECURITY.md supported versions: `1.6.x` and `1.5.x`.
+
+### Added
+
+- `scripts/validate.py` checks that `SKILL.md` stays under 8,000 bytes, that it links every file in `references/`, that references stay one level deep, and that links inside a skill never leave its folder.
+
 ## 1.5.0 - 2026-12-26
 
 ### Added

@@ -4,9 +4,9 @@
 
 | Version | Supported |
 | --- | --- |
+| `1.6.x` | Yes |
 | `1.5.x` | Yes |
-| `1.4.x` | Yes |
-| `< 1.4.0` | No |
+| `< 1.5.0` | No |
 
 ## Security Model & Trust Boundaries
 
@@ -21,7 +21,7 @@
 
 ## Reporting a Vulnerability
 
-Please **do not** open a public GitHub issue for security vulnerabilities (such as prompt-injection bypasses in [skills/milestone-tasks/SKILL.md](skills/milestone-tasks/SKILL.md), CI workflow weaknesses, or validation escapes).
+Please **do not** open a public GitHub issue for security vulnerabilities (such as prompt-injection bypasses in [skills/milestone-tasks/SKILL.md](skills/milestone-tasks/SKILL.md) or its [references](skills/milestone-tasks/references/), CI workflow weaknesses, or validation escapes).
 
 Instead, report vulnerabilities privately via one of the following channels:
 

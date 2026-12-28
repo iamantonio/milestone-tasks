@@ -54,7 +54,7 @@ metadata:
 
 # demo
 
-See [the guide](../../docs/guide.md).
+See [the template](assets/template.md).
 """
 CHANGELOG_MD = "# Changelog\n\n## 1.0.0 - 2026-01-01\n\n- First version. See the [README](README.md).\n"
 
@@ -73,6 +73,7 @@ class RepoTestCase(unittest.TestCase):
         self.write_json(".claude-plugin/plugin.json", CLAUDE_PLUGIN_JSON)
         self.write_json(".claude-plugin/marketplace.json", MARKETPLACE_JSON)
         self.write("skills/demo/SKILL.md", SKILL_MD)
+        self.write("skills/demo/assets/template.md", "# Template\n")
         self.write("README.md", "# Demo\n\nSee [the guide](docs/guide.md).\n")
         self.write("docs/guide.md", "# Guide\n\nBack to the [README](../README.md).\n")
         self.write("CHANGELOG.md", CHANGELOG_MD)
@@ -369,6 +370,45 @@ class LinkTests(RepoTestCase):
     def test_links_in_code_are_ignored(self) -> None:
         self.write("docs/code.md", "```\n[x](missing.md)\n```\n\nInline `[y](gone.md)` too.\n")
         self.assertValid()
+
+
+class SkillLayoutTests(RepoTestCase):
+    def pad_skill(self, size: int) -> None:
+        self.write("skills/demo/SKILL.md", SKILL_MD + "x" * (size - len(SKILL_MD.encode())))
+
+    def test_skill_md_just_under_the_byte_limit_is_accepted(self) -> None:
+        self.pad_skill(validate.MAX_SKILL_MD_BYTES - 1)
+        self.assertValid()
+
+    def test_skill_md_at_the_byte_limit_is_rejected(self) -> None:
+        self.pad_skill(validate.MAX_SKILL_MD_BYTES)
+        self.assertOneError("skills/demo/SKILL.md: 8000 bytes")
+
+    def test_size_counts_bytes_not_characters(self) -> None:
+        self.write("skills/demo/SKILL.md", SKILL_MD + "\u2014" * 2700)
+        self.assertOneError("skills/demo/SKILL.md:", "keep it under 8000")
+
+    def test_linked_reference_is_accepted(self) -> None:
+        self.write("skills/demo/references/steps.md", "# Steps\n\n[template](../assets/template.md)\n")
+        self.write("skills/demo/SKILL.md", SKILL_MD + "\n[steps](references/steps.md)\n")
+        self.assertValid()
+
+    def test_unlinked_reference_is_rejected(self) -> None:
+        self.write("skills/demo/references/lost.md", "# Lost\n")
+        self.assertOneError("skills/demo/references/lost.md: not linked from SKILL.md")
+
+    def test_reference_named_only_in_code_is_rejected(self) -> None:
+        self.write("skills/demo/references/lost.md", "# Lost\n")
+        self.write("skills/demo/SKILL.md", SKILL_MD + "\n`[lost](references/lost.md)`\n")
+        self.assertOneError("references/lost.md: not linked from SKILL.md")
+
+    def test_nested_reference_is_rejected(self) -> None:
+        self.write("skills/demo/references/deep/a.md", "# A\n")
+        self.assertOneError("skills/demo/references/deep/a.md: references must be one level deep")
+
+    def test_link_out_of_the_skill_folder_is_rejected(self) -> None:
+        self.write("skills/demo/assets/template.md", "# Template\n\n[guide](../../../docs/guide.md)\n")
+        self.assertOneError("skills/demo/assets/template.md:3: link leaves the skill folder")
 
 
 class RealRepositoryTests(unittest.TestCase):

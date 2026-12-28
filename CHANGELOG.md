@@ -4,6 +4,13 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
+## Unreleased
+
+### Changed
+
+- **Asking a session to review its own task now works where the agent can start subagents.** The session hands the review to a fresh subagent that gets none of the conversation, then relays the result. A session that worked on something else does the same. Without subagents, it still refuses and prints the command for a fresh session.
+- `/milestone-tasks` with nothing after it runs `status`.
+
 ## 1.6.0 - 2026-12-28
 
 ### Changed

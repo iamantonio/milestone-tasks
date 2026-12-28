@@ -306,3 +306,10 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - `python3 scripts/validate.py` passed with 51 Markdown files. `python3 -m unittest discover -s tests` passed 58 tests. The validator now checks the SKILL.md size, reference links and that skill links stay inside the skill folder.
 - Trials in throwaway copies of the example: Claude Code ran every mode, including a full `run m1`, and Codex ran `status`, `next` and `review`. Each session opened only the reference files for its mode. One Claude `next` read the review prompt file earlier than step 9. The Codex plugin install was not tried.
 - The manifests and skill identify 1.6.0. Tagging and publishing remain separate owner actions.
+
+### 2026-12-28 — self-review hand-off and `status` default (unreleased)
+
+- Mode 3 no longer always refuses a review in a session that worked on the task or on something else. If the agent can start subagents, it hands the review to a fresh one with no inherited conversation; otherwise it still refuses. `/milestone-tasks` with nothing after it runs `status`.
+- Trials in throwaway copies of the example: the bare command ran `status` in Claude Code and Codex and changed nothing. A Claude Code session that did m1-02 and was then asked to review it passed a fresh subagent only the listed facts; the subagent saved and committed the review (2 should-fix, 1 nit) and the session changed no code. With subagents disabled, the same request was refused with the review command printed. The hand-off was not tried in Codex.
+- `python3 scripts/validate.py` passed with 51 Markdown files. `python3 -m unittest discover -s tests` passed 58 tests.
+- The version stays 1.6.0. The owner picks the next version and releases it.

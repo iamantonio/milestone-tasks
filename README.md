@@ -197,10 +197,10 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into 4–10 dependency-ordered task files, updates `docs/progress.md`, and stops with the first kickoff line. |
 | `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. |
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
-| `/milestone-tasks review [task-id]` | **Review** | If no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
+| `/milestone-tasks review [task-id]` | **Review** | If no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session or subagent without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
 | `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. Addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. For an external review run outside the skill, a clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. |
 | `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes or merges, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
-| `/milestone-tasks status` | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
+| `/milestone-tasks status`, or `/milestone-tasks` alone | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Reading a review
 
@@ -243,7 +243,7 @@ The [historical benchmark](docs/effort-benchmark.md) compares these predictions 
 
 ### Key Guardrails Built Into the Skill
 
-- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, and Mode 3 refuses to self-review in the session that implemented or fixed the task, printing the kickoff line for a clean session instead.
+- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, printing the kickoff line for a clean session instead. Mode 3 never self-reviews in the session that implemented or fixed the task, or in one that worked on something else: it hands the review to a fresh subagent that gets none of the conversation, or, if the agent can't start one, refuses and prints the review command for a clean session.
 - **Pinned `Codebase Patterns & Gotchas`:** Durable invariants, build/test commands, and traps are promoted to the top of `docs/progress.md` right below the status table, so fresh sessions never miss an invariant discovered ten tasks ago.
 - **Verification with fresh evidence:** Acceptance criteria can only be marked passed after running commands *after the final edit* and quoting the actual observed output.
 - **Committed plans:** Planning commits the task files, so a new clone or worktree can start any task.

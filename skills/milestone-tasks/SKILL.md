@@ -4,7 +4,7 @@ description: Plan a project milestone into small tasks and run each task in its 
 license: MIT
 metadata:
   author: Tony Vargas
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 # milestone-tasks
@@ -41,7 +41,7 @@ Find the row for the command or request. **You must read its file in full before
 | 2 | `next` or `<task id>`: start or resume a task | [task.md](references/task.md); at step 9, [write-review-prompt.md](references/write-review-prompt.md) |
 | 3 | `review <task id>`: review, or write a review prompt | the one file **Mode 3** below names |
 | 4 | `fix <task id>`: address findings or record an approval | [fix.md](references/fix.md); at step 8, if a blocker was fixed, [write-review-prompt.md](references/write-review-prompt.md) |
-| 5 | `status` | [status.md](references/status.md) |
+| 5 | `status`, or the command alone with nothing after it | [status.md](references/status.md) |
 | 6 | `run <milestone>`, only when asked for | [run.md](references/run.md); before the first launch, unless the user opts out, [effort-shadow-mode.md](references/effort-shadow-mode.md) |
 
 ## Mode 3: review (`/milestone-tasks review <task id>`)

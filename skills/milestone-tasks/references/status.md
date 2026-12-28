@@ -1,4 +1,4 @@
-# Mode 5: status (`/milestone-tasks status`)
+# Mode 5: status (`/milestone-tasks status` or `/milestone-tasks` alone)
 
 Read-only snapshot — never triggers the fresh-context refusal and never modifies files.
 

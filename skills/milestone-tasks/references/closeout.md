@@ -1,11 +1,18 @@
 # Close out a milestone
 
-Mode 3 (**run a review**) step 5 and Mode 4 steps 3 and 6 use this file. They have their own next step: once the files below are updated, go back to it. Don't commit here: that mode's own commit includes these changes.
+A milestone closes when its last review settles. Mode 3 and Mode 4 open this file at that step:
 
-When every task of a milestone is `done` and the last review is settled (`approved` or `fixes applied`), close it out in `docs/progress.md`. Otherwise change nothing here.
+- **Two or more tasks:** when the milestone review settles (`milestone-review.md` step 6, or `fix.md` under **Fix a milestone review**).
+- **One task:** when its task review settles (`run-review.md` step 5, or `fix.md` step 3 or 6). It has no milestone review, because the task review covered the same diff.
 
-- Append a milestone summary (what works now, open issues carried forward, unresolved review findings) linking the archive below.
-- Move that completed milestone's detailed dated entries into `docs/archive/m<N>-progress.md` (updating any relative links that move one directory deeper), keeping the milestone summary and any active milestone's entries in `docs/progress.md`.
+They have the rest of their own step to do: once the files below are updated, go back to where you left off and finish it. Don't commit here: that mode's own commit includes these changes.
+
+**Check first.** Change nothing here unless every task of the milestone is `done` and settled (`approved` or `fixes applied`) and, with two or more tasks, the `m<N>` row is settled too. Also change nothing if `docs/progress.md` already has the milestone's summary or `docs/archive/m<N>-progress.md` exists: it was closed before, and a milestone never closes twice.
+
+Then close it out in `docs/progress.md`:
+
+- Append a milestone summary (what works now, open issues carried forward, unresolved review findings) linking the archive below. Its heading is exactly `### <date> — Milestone <N> complete`: that is how every mode sees that the milestone is closed. List each milestone review `blocker` the user accepted as an unresolved finding.
+- Move that completed milestone's detailed dated entries into `docs/archive/m<N>-progress.md` (updating any relative links that move one directory deeper), keeping the milestone summary and any active milestone's entries in `docs/progress.md`. The entries of the milestone review, its fixes and accepted blockers move too. The status table keeps all its rows.
 - Prune stale or superseded bullets from **Codebase Patterns & Gotchas**, keeping only active invariants (aim for <= 20 concise bullets).
 
-When that mode ends, tell the user to open a new session for `/milestone-tasks plan m<N+1>`.
+When that mode ends, tell the user to open a new session for the next step it prints: usually `/milestone-tasks plan m<N+1>`, or something else if `m<N+1>` is already planned or a pull request isn't merged yet.

@@ -1,6 +1,6 @@
 ---
 name: milestone-tasks
-description: Plan a project milestone into small tasks and run each task in its own fresh context window. Use when the user says "/milestone-tasks", "/milestone-tasks:milestone-tasks" or "$milestone-tasks", asks to plan a milestone into tasks, check milestone status, start/resume the next task or a task id like m1-03, run a whole milestone unattended, review a milestone plan or task, write a review prompt, fix code-review findings, or initialize a design doc, and in any project that already has docs/progress.md and docs/tasks/. Keeps a disk-backed handoff log and runs independent code reviews from saved review prompts. Do not use for one-off single-file fixes or pure questions in projects that do not use this workflow.
+description: Plan a project milestone into small tasks and run each task in its own fresh context window. Use when the user says "/milestone-tasks", "/milestone-tasks:milestone-tasks" or "$milestone-tasks", asks to plan a milestone into tasks, check milestone status, start/resume the next task or a task id like m1-03, run a whole milestone unattended, review a milestone plan, a task or a finished milestone, write a review prompt, fix code-review findings, or initialize a design doc, and in any project that already has docs/progress.md and docs/tasks/. Keeps a disk-backed handoff log and runs independent code reviews from saved review prompts. Do not use for one-off single-file fixes or pure questions in projects that do not use this workflow.
 license: MIT
 metadata:
   author: Tony Vargas
@@ -29,6 +29,7 @@ A fresh session knows only what's on disk; everything goes through files.
 - `docs/reviews/m<N>-<NN>-review-prompt.md`: saved self-contained prompt for the independent reviewer.
 - `docs/reviews/m<N>-<NN>-review.md`: saved findings and verdict from the reviewer session.
 - `docs/reviews/m<N>-plan-review.md`: optional pre-execution milestone plan review.
+- `docs/reviews/m<N>-review.md`: review of the finished milestone. Its state is the table row `m<N>`, which isn't a task.
 
 If the project already uses its own conventions (another folder, `TASKS.md`), follow them and note it once. Templates live in [assets/](assets/).
 
@@ -41,19 +42,24 @@ Match the command or request below. **Read its file in full before acting.** Nev
 | 0 | `init`: bootstrap new/existing repo or design doc | [init.md](references/init.md) |
 | 1 | `plan <milestone>` | [plan.md](references/plan.md) |
 | 2 | `next` or `<task id>`: start/resume a task | [task.md](references/task.md); at step 9, [write-review-prompt.md](references/write-review-prompt.md) |
-| 3 | `review [m<N> or <task id>]`: review plan, task, or write prompt | the one file **Mode 3** below names; at step 5 of `run-review.md`, if this settles the milestone's last review, [closeout.md](references/closeout.md) |
-| 4 | `fix <task id>`: fix findings or record approval | [fix.md](references/fix.md); at step 3 or 6, if this settles the milestone's last review, [closeout.md](references/closeout.md); at step 8, if a blocker was fixed, [write-review-prompt.md](references/write-review-prompt.md) |
+| 3 | `review [m<N> or <task id>]`: review plan, task or finished milestone, or write prompt | the one file **Mode 3** below names; at the step that says so, [closeout.md](references/closeout.md) |
+| 4 | `fix <task id>` or `fix m<N>`: fix findings or record approval | [fix.md](references/fix.md); at the step that says so, [closeout.md](references/closeout.md) or [write-review-prompt.md](references/write-review-prompt.md) |
 | 5 | `status`, or the command alone | [status.md](references/status.md) |
 | 6 | `run <milestone>` (only when asked) | [run.md](references/run.md); if `**Role settings:**` is set or requested for the run, [role-routing.md](references/role-routing.md) |
 
 ## Mode 3: review (`/milestone-tasks review [m<N> | <task id>]`)
 
-Distinguish the target before opening any file:
+Without an id, take the sole row in `docs/progress.md` with Review `pending`: a task or `m<N>` (ask if none or multiple). Pick the file before opening any:
 
-- **Milestone id (`m<N>`, e.g. `m1`, no `-<NN>` task suffix — or an explicit request to review a milestone plan):** follow [plan-review.md](references/plan-review.md).
-- **Task id (`m<N>-<NN>`, e.g. `m1-01`), or omitted id:** if omitted, pick the sole task in `docs/progress.md` with Review `pending` (ask if none or multiple — never default bare `review` to a plan review). Then check `docs/reviews/m<N>-<NN>-review-prompt.md`:
+- **Milestone id (`m<N>`, no `-<NN>` suffix), or a request to review a milestone or its plan:** its tasks decide.
+  - **None, or one isn't `done`:** follow [plan-review.md](references/plan-review.md).
+  - **All `done`, one not settled:** review nothing. Name that task, print its `review` command (`fix` if `changes requested`) and stop.
+  - **All `done` and settled:** follow [milestone-review.md](references/milestone-review.md).
+- **Task id (`m<N>-<NN>`):** check `docs/reviews/m<N>-<NN>-review-prompt.md`.
   - **Missing** (or the user explicitly asks to regenerate/rewrite): follow [write-review-prompt.md](references/write-review-prompt.md), then stop.
   - **Exists:** follow [run-review.md](references/run-review.md).
+
+A milestone is **closed** if `docs/progress.md` has its summary (`### <date> — Milestone <N> complete`, or another heading in older logs), if `docs/archive/m<N>-progress.md` exists, or if its only task is settled. Its **milestone review is due** if it isn't closed and has two or more tasks, all `done` and settled.
 
 ## Finish rule
 

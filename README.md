@@ -15,7 +15,7 @@ Long coding-agent sessions degrade over time: context fills up, scope creeps, ea
 
 1. **Every milestone starts in a fresh context window.** Planning happens up front in its own session, producing dependency-ordered task specs (1–3 for focused changes, 4–10 for larger milestones).
 2. **Every task runs in its own fresh context window.** One session never works two tasks, keeping context clean and scope tight.
-3. **Every task ends with an independent code review.** The agent saves a self-contained reviewer prompt — with exact diffs, acceptance criteria, and failure checks — that a separate session runs via `/milestone-tasks review <task-id>` (or by pasting the prompt), plus a structured `fix` loop for addressing findings.
+3. **Every task ends with an independent code review.** The agent saves a self-contained reviewer prompt — with exact diffs, acceptance criteria, and failure checks — that a separate session runs via `/milestone-tasks review <task-id>` (or by pasting the prompt), plus a structured `fix` loop for addressing findings. Once all tasks of a milestone are done, one more independent review checks that they work together before the milestone closes.
 
 The task specs, progress log and reviews carry the handoff between sessions. For automated runs, optional [role routing](#role-routing-optional) lets you assign separate models or reasoning effort to implementation and review while leaving host defaults unchanged unless you opt in.
 
@@ -34,8 +34,12 @@ flowchart LR
     G -->|"Blockers fixed"| F
     F -->|"Approved + more tasks"| C
     G -->|"Should-fix only + more tasks"| C
-    G -->|"Should-fix only + milestone done"| H
-    F -->|"Approved + milestone done"| H["Fresh Session<br/>/milestone-tasks plan m2"]
+    F -->|"Approved + last task"| M["Fresh Session<br/>/milestone-tasks review m1"]
+    G -->|"Should-fix only + last task"| M
+    M -->|"Blockers or should-fix"| X["Fresh Session<br/>/milestone-tasks fix m1"]
+    X -->|"Blockers fixed"| M
+    X -->|"Should-fix only"| H
+    M -->|"Approved: milestone closes"| H["Fresh Session<br/>/milestone-tasks plan m2"]
 ```
 
 ## Installation
@@ -171,11 +175,20 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks run m1
    ```
-   Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. By default it uses your host's model and reasoning effort; see [role routing](#role-routing-optional) to opt into separate settings for implementation and review. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. Run the same command again to resume. It needs an agent that can launch isolated subagents (such as Claude Code, Codex, Antigravity, OpenCode, or another subagent-capable client).
+   Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. By default it uses your host's model and reasoning effort; see [role routing](#role-routing-optional) to opt into separate settings for implementation and review. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. After the last task it starts the milestone review and its fixes the same way, and stops for your decision if a blocker is left after the first milestone fix. Run the same command again to resume. It needs an agent that can launch isolated subagents (such as Claude Code, Codex, Antigravity, OpenCode, or another subagent-capable client).
 
-6. **Repeat** until every task in `m1` is `done` and reviewed. With the last review settled, the agent appends a milestone summary to `docs/progress.md`, archives `m1`'s detailed entries to `docs/archive/m1-progress.md`, prunes stale gotchas, and tells you to open a fresh session for `/milestone-tasks plan m2`.
+6. **Repeat** until every task in `m1` is `done` and reviewed. Then review the milestone as a whole *(open a new session)*:
+   ```text
+   /milestone-tasks review m1
+   ```
+   An independent session checks that `m1` meets its goals and that its tasks work together, without editing code, tests or specs. It writes `docs/reviews/m1-review.md` and adds a `Milestone review` row for `m1` to the status table.
+   - If it lists `blocker` or `should-fix` findings, run `/milestone-tasks fix m1` in a fresh session. A fixed `blocker` gets a re-review with `/milestone-tasks review m1`.
+   - If a blocker is left after the first milestone fix, you decide: `/milestone-tasks fix m1, fix again: <blocker>`, or `/milestone-tasks fix m1, I accept: <blocker>`. An accepted blocker is recorded and listed in the milestone summary.
+   - Once that review settles, the milestone closes: the agent appends a summary to `docs/progress.md`, archives `m1`'s detailed entries to `docs/archive/m1-progress.md`, prunes stale gotchas, and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
-> **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"review m1 plan"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"review m1-01"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
+   A milestone with a single task skips this step and closes with its task review. Milestones closed with an earlier version stay closed.
+
+> **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"review m1 plan"*, *"review the finished milestone m1"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"review m1-01"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
 
 ## Commands & Modes
 
@@ -197,14 +210,16 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | Command | Mode | What it does |
 | --- | --- | --- |
 | `/milestone-tasks init` | **Initialize** | Optional bootstrap for new (greenfield) or existing (brownfield) repos: on existing repos, inspects actual files (`README`, manifests, CI, `AGENTS.md`/`CLAUDE.md`) first without running uninspected commands, seeds **Codebase Patterns & Gotchas** with verified commands/invariants, writes `docs/design.md` and `docs/progress.md`, and stops with `/milestone-tasks plan m1`. |
-| `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into dependency-ordered single-session task files (1–3 for focused features, bug-fix batches, or refactors; 4–10 for larger milestones), updates `docs/progress.md`, and stops with the optional plan-review command and kickoff lines. |
-| `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. Like `<task-id>`, it stops before changing anything if the milestone's plan review has an unresolved `blocker`. |
+| `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into dependency-ordered single-session task files (1–3 for focused features, bug-fix batches, or refactors; 4–10 for larger milestones), updates `docs/progress.md`, and stops with the optional plan-review command and kickoff lines. If the milestone before it still needs its milestone review or a fix, it stops and prints that command, unless you say to go on. |
+| `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. Like `<task-id>`, it stops before changing anything if the milestone's plan review has an unresolved `blocker`. With no task ready, it prints what is due instead, such as the milestone review. |
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
-| `/milestone-tasks review <milestone>` | **Plan Review** | Optional fresh-context pre-flight check of a planned milestone (e.g. `m1`) against the real repository before execution: checks referenced paths/symbols, coupled scope files, acceptance criteria, dependencies, and design/gotcha alignment without editing code, tests, the design doc, or task specs, and writes severity-ranked findings and a 3-way verdict to `docs/reviews/<milestone>-plan-review.md`. An unresolved `blocker` stops `next`, `<task-id>` and `run` until a later plan review no longer lists it or you accept it by name. |
-| `/milestone-tasks review [task-id]` | **Review** | For a task id (e.g. `m1-01`, or bare `review` for the sole task with Review `pending`): if no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session or subagent without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
+| `/milestone-tasks review <milestone>`, with tasks left to build | **Plan Review** | Optional fresh-context pre-flight check of a planned milestone (e.g. `m1`) against the real repository before execution: checks referenced paths/symbols, coupled scope files, acceptance criteria, dependencies, and design/gotcha alignment without editing code, tests, the design doc, or task specs, and writes severity-ranked findings and a 3-way verdict to `docs/reviews/<milestone>-plan-review.md`. An unresolved `blocker` stops `next`, `<task-id>` and `run` until a later plan review no longer lists it or you accept it by name. |
+| `/milestone-tasks review <milestone>`, with every task done and reviewed | **Milestone Review** | Independent review of the finished milestone in a fresh session or subagent: goals work end to end, data and interfaces between tasks agree, nothing duplicated or left over, deferred nits triaged, and the full test and build commands pass. Writes `docs/reviews/<milestone>-review.md`, records the result in the `<milestone>` row of the status table, and closes the milestone when it approves. If a task's review is still open, it names that task instead. A milestone that is already closed is reviewed only if you ask again. |
+| `/milestone-tasks review [task-id]` | **Review** | For a task id (e.g. `m1-01`, or bare `review` for the sole row with Review `pending`, which can also be a milestone review): if no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session or subagent without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
 | `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. Addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. For an external review run outside the skill, a clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. |
-| `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent (in subagent-capable clients such as Claude Code, Codex, Antigravity, or OpenCode), with optional [role routing](#role-routing-optional). Doesn't start if tasks are left to build and the plan review has an unresolved `blocker`. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes, merges, or target-branch fast-forwards, unavailable requested models/efforts, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
-| `/milestone-tasks status`, or `/milestone-tasks` alone | **Status** | Read-only snapshot of milestone progress, blockers, unresolved plan reviews, pending task reviews, and the next kickoff line. Never trips the fresh-context guard. |
+| `/milestone-tasks fix <milestone>` | **Fix** | Fixes all findings of the milestone review in one session, and closes the milestone if no blocker had to be fixed. A fixed `blocker` gets a re-review of that fix. After the first milestone fix, it asks before fixing another blocker: name the blocker to fix again or to accept. |
+| `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, then the milestone review and its fixes, each in a fresh subagent (in subagent-capable clients such as Claude Code, Codex, Antigravity, or OpenCode), with optional [role routing](#role-routing-optional). Doesn't start if tasks are left to build and the plan review has an unresolved `blocker`. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes, merges, or target-branch fast-forwards, unavailable requested models/efforts, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
+| `/milestone-tasks status`, or `/milestone-tasks` alone | **Status** | Read-only snapshot of milestone progress, blockers, unresolved plan reviews, pending task and milestone reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Reading a review
 
@@ -217,6 +232,8 @@ The **Verdict** and the **Review** column in `docs/progress.md` align on whether
 | None or nits only | `approve` | `approved` | Record deferred nits and continue. |
 | Should-fix items without blockers | `changes requested` | `changes requested` | Run `fix` and recheck the acceptance criteria (no re-review required). |
 | One or more blockers | `approve once the blockers are fixed` | `changes requested` | Run `fix`, then review the fix in a fresh session. |
+
+The milestone review uses the same severities, verdicts and Review values, in the row of the milestone.
 
 After a blocker fix, the new prompt links the prior review, names the blockers and identifies what to retest. The reviewer compares the pre-fix commit with the fix commit and checks for regressions. See the [example prompt](examples/url-shortener/docs/reviews/m1-01-review-prompt.md) and [example report](examples/url-shortener/docs/reviews/m1-01-review.md).
 
@@ -250,12 +267,13 @@ See the [role-routing rules](skills/milestone-tasks/references/role-routing.md) 
 
 ### Key Guardrails Built Into the Skill
 
-- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, printing the kickoff line for a clean session instead. Mode 3 never self-reviews in the session that implemented or fixed the task, planned the milestone, or worked on something else: it hands the review to a fresh subagent that gets none of the conversation, or, if the agent can't start one, refuses and prints the review command for a clean session.
+- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, printing the kickoff line for a clean session instead. Mode 3 never self-reviews in the session that implemented or fixed the task, planned the milestone, built any part of it (for the milestone review), or worked on something else: it hands the review to a fresh subagent that gets none of the conversation, or, if the agent can't start one, refuses and prints the review command for a clean session.
 - **Pinned `Codebase Patterns & Gotchas`:** Durable invariants, build/test commands, and traps are promoted to the top of `docs/progress.md` right below the status table, so fresh sessions never miss an invariant discovered ten tasks ago.
+- **Milestone review before closing:** Each task review stays inside one task, so nobody would see that two approved tasks don't fit together. A milestone of two or more tasks therefore closes only after a separate session has checked it as a whole. `run`, `next`, `plan` and `status` point to that review when it's due, and only you can accept a blocker it leaves open.
 - **Milestone-boundary archiving & gotcha pruning:** Active milestone entries stay in `docs/progress.md`, while each finished milestone's detailed dated entries move to `docs/archive/m<N>-progress.md` (linked from the milestone summary) and stale or superseded bullets in **Codebase Patterns & Gotchas** are pruned (aiming for <= 20 concise active invariants).
 - **Verification with fresh evidence:** Acceptance criteria can only be marked passed after running commands *after the final edit* and quoting the actual observed output.
 - **Committed plans:** Planning commits the task files, so a new clone or worktree can start any task.
-- **One finish rule per project:** A `**Finish rule:**` line at the top of `docs/progress.md` says whether finished work is only committed, or also pushed, opened as a pull request, or merged. Rules in your `CLAUDE.md` or `AGENTS.md` win. The default is commit only. Fixes for `should-fix` findings are merged without a second review; only a fixed `blocker` gets one. If pushing to a branch deploys it, say in the rule whether you approve that.
+- **One finish rule per project:** A `**Finish rule:**` line at the top of `docs/progress.md` says whether finished work is only committed, or also pushed, opened as a pull request, or merged. Rules in your `CLAUDE.md` or `AGENTS.md` win. The default is commit only. Fixes for `should-fix` findings are merged without a second review; only a fixed `blocker` gets one. If the rule opens a pull request per task, the milestone review, its fixes and the closeout share one pull request from the branch `m<N>-review`. If it can't be merged yet, for example because checks are still running, `/milestone-tasks review m<N>` tries again later. If pushing to a branch deploys it, say in the rule whether you approve that.
 - **Mid-task checkpointing:** If a task hits context limits or an external blocker halfway through, the agent keeps status `in progress` (or `blocked`), writes a checkpoint note to `docs/progress.md`, commits it with the work so far (if allowed), and hands off cleanly to a fresh session.
 - **Independent, zero-context code review:** Every review prompt includes the exact diff command, required reading, copied acceptance criteria, quoted design constraints, a standard security/correctness/scope checklist, and a clear verdict format (`approve`, `changes requested`, or `approve once the blockers are fixed`). Running `/milestone-tasks review` saves `docs/reviews/<task-id>-review.md` and updates `docs/progress.md` without editing source code, tests, or task specs.
 
@@ -274,6 +292,7 @@ your-project/
     │   └── ...
     └── reviews/
         ├── m1-plan-review.md            # Optional pre-execution milestone plan review findings & verdict
+        ├── m1-review.md                 # Review of the finished milestone (written by review, read by fix)
         ├── m1-01-review-prompt.md       # Saved zero-context reviewer prompt
         ├── m1-01-review.md              # Saved reviewer findings & verdict (written by review, read by fix)
         └── ...

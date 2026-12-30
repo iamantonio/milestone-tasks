@@ -4,7 +4,7 @@ Mode 6 (`run`) leaves your host's model and reasoning effort unchanged unless yo
 
 ## Opting in
 
-Role settings are opt-in and apply only to subagents launched by Mode 6 (`task`, `fix`, and `review`, including re-reviews after blocker fixes):
+Role settings are opt-in and apply only to subagents launched by Mode 6 (`task`, `fix`, and `review`, including re-reviews after blocker fixes; the milestone review and its re-reviews are `review`, and its fixes are `fix`):
 
 1. **Per-run instruction (highest priority):** Tell the conductor what settings to use for this run (for example, *"use medium effort for tasks/fixes and extra high for review"*, *"use a different model for review"*, or *"use host defaults for this run"*). Per-run instructions and explicit user limits always override `docs/progress.md`.
 2. **Project default (`docs/progress.md`):** An optional `**Role settings:**` line above the status table (next to `**Finish rule:**`), written only by the user:

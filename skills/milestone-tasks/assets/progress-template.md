@@ -29,4 +29,9 @@ Durable facts, build/test commands, and traps discovered across tasks. Every fre
 - **Open items:** <anything left open, or None>
 -->
 
-<!-- At milestone closeout, keep the milestone summary (linking docs/archive/m<N>-progress.md) and active milestone entries here, and move the completed milestone's detailed dated entries into docs/archive/m<N>-progress.md. -->
+<!-- A milestone of two or more tasks is reviewed as a whole before it closes. That review adds this row under the milestone's last task:
+| m<N> | Milestone review | done | <last task id> | <review> |
+
+At milestone closeout (when that review settles, or the only task's review), append the summary under exactly this heading, which marks the milestone as closed:
+### YYYY-MM-DD — Milestone <N> complete
+Keep the milestone summary (linking docs/archive/m<N>-progress.md) and active milestone entries here, and move the completed milestone's detailed dated entries into docs/archive/m<N>-progress.md. -->

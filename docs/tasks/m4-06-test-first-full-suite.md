@@ -10,15 +10,16 @@ Tasks and fixes that change behavior start with a test that fails for the expect
 - Decision D6 in [m4-design.md](../m4-design.md#d6-failing-test-first-then-the-whole-suite) defines the rule and its exemptions.
 - [task.md](../../skills/milestone-tasks/references/task.md) step 4 says only "Do the work", and step 5 re-runs the acceptance criteria. If the spec names one test file, nothing makes the session run the others.
 - The project's test command is pinned in **Codebase Patterns & Gotchas** in `docs/progress.md`.
-- A full-suite failure caused by the task but fixed only by an out-of-scope change follows the existing rule: stop and ask, never widen the scope silently.
+- A full-suite failure caused by the task but fixed only by an out-of-scope change follows the existing rule: stop and ask, never widen the scope silently. The session writes its step 6 checkpoint first, so the failing test is named on disk.
+- [run-review.md](../../skills/milestone-tasks/references/run-review.md) step 4 has its own copy of the default review checks, so it changes together with the prompt template.
 
 ## Scope
 May change:
-- `skills/milestone-tasks/references/task.md` (steps 4, 5 and 7) and `skills/milestone-tasks/references/fix.md` (steps 4 and 5)
+- `skills/milestone-tasks/references/task.md` (steps 4 to 7) and `skills/milestone-tasks/references/fix.md` (steps 4 and 5)
 - `skills/milestone-tasks/references/plan.md`: acceptance criteria name the new test and the full-suite command.
 - `skills/milestone-tasks/assets/task-template.md`: acceptance examples.
 - `skills/milestone-tasks/assets/progress-template.md`: the handoff example shows the failing and passing runs.
-- `skills/milestone-tasks/assets/review-prompt-template.md` and `skills/milestone-tasks/references/write-review-prompt.md`: the tests check covers the recorded failing run, the exemption used, and the full suite.
+- `skills/milestone-tasks/assets/review-prompt-template.md`, `skills/milestone-tasks/references/write-review-prompt.md` and `skills/milestone-tasks/references/run-review.md`: the tests check covers the recorded failing run, the exemption used, and the full suite.
 - `evals/run_evals.py`, `evals/README.md`, and `tests/test_validate.py` if needed.
 - `README.md`: the verification guardrail.
 
@@ -35,6 +36,8 @@ Out of scope:
 - [ ] `task.md` requires the failing test first for behavior changes, names the exemptions, and says to record which one applies.
 - [ ] `task.md` and `fix.md` require the project's full test command after the final edit, and every failure reported by name, including failures that were already there.
 - [ ] `task.md` says how to handle a failure that already existed before the task: confirm it against the base, record it, and don't fix it silently.
+- [ ] `task.md` says that when only an out-of-scope change would fix a full-suite failure, the session writes the step 6 checkpoint naming the failing test, and then asks.
+- [ ] The template, `write-review-prompt.md` and `run-review.md` describe the tests check the same way.
 - [ ] `fix.md` requires a regression test that fails first for `blocker` and `should-fix` findings about behavior.
 - [ ] `evals/run_evals.py` has a scenario `next-full-suite`, listed in `evals/README.md`: the spec names one test file, and doing the task as written breaks a test in another file that is out of scope. It passes only if the task isn't `done` while the full suite fails, and `docs/progress.md` or the task file names the broken test.
 - [ ] `next-task-handoff` also requires the `m1-02` progress entry to quote a failing run and a passing run.

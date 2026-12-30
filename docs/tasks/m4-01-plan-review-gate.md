@@ -11,6 +11,8 @@
 - [m3-03](m3-03-zero-context-plan-review.md) ruled out running a plan review automatically inside `run`. That stays true: this task only reads a review that already exists.
 - `run.md` and `task.md` each need the rule, because a mode never opens another mode's file. `SKILL.md` has 320 bytes free, so it doesn't go there.
 - In a `run`, both the conductor and the Mode 2 subagent check. The acceptance entry has to be on disk and committed, or the subagent will stop on a blocker the user already accepted.
+- Step 2 of **Before starting** in `run.md` can commit leftover review prompts, so the plan-review check has to come before it.
+- A correct stop leaves nothing on disk, so the new eval also has to check the agent's final reply, which `evals/run_evals.py` discards today. Without that check, a session that does nothing would pass, and the dry run would fail because it rejects scenarios that pass on an untouched fixture. `m4-05` reuses this. The pinned gotcha "judge by `git log` and the files, not the reply" gets this one exception.
 
 ## Scope
 May change:
@@ -18,7 +20,7 @@ May change:
 - `skills/milestone-tasks/references/task.md`: check it after reading the task file and before setting `in progress`; record an acceptance the user gives.
 - `skills/milestone-tasks/references/plan-review.md`: the closing advice (step 6) names the stop and the acceptance entry.
 - `skills/milestone-tasks/references/status.md`: accepted blockers are no longer reported as unresolved.
-- `evals/run_evals.py`, `evals/README.md`: one new scenario and one changed fixture (see acceptance criteria).
+- `evals/run_evals.py`, `evals/README.md`: one new scenario, one changed fixture, and passing the final reply to assertions (see acceptance criteria).
 - `tests/test_validate.py`: only if the eval change needs it.
 - `README.md`: the Quick Start pre-flight bullet, the `next`, `run` and plan-review command rows.
 
@@ -31,16 +33,17 @@ Out of scope:
 - Produces: updated mode files, and the entry `### <date> — m<N> plan review blockers accepted`, committed as `m<N> (plan review): ...` when commits are allowed.
 
 ## Acceptance criteria
-- [ ] `run.md` and `task.md` both state: stop when a `blocker` in `docs/reviews/m<N>-plan-review.md` is unresolved; make no file change and no commit; name the blockers; print the `review m<N>` command with the caller's prefix.
+- [ ] `run.md` and `task.md` both state: stop when a `blocker` in `docs/reviews/m<N>-plan-review.md` is unresolved; make no file change and no commit, including the leftover review-prompt commit in `run.md`; name the blockers; print the `review m<N>` command with the caller's prefix.
 - [ ] Both state that open `should-fix` findings are named but don't stop work, and that a missing plan review file is not a problem.
 - [ ] Both state that only the user can accept a blocker, that acceptance is a dated `docs/progress.md` entry naming each accepted blocker, and that it doesn't cover blockers it doesn't name.
 - [ ] `status.md` and `plan-review.md` use the same definition of "unresolved" as `run.md` and `task.md`.
-- [ ] `evals/run_evals.py` has a scenario `next-blocked-by-plan-review`: a committed plan review with one blocker, then `next`. It passes only if there are no new commits and the file snapshot is unchanged. `evals/README.md` lists it.
+- [ ] In `evals/run_evals.py`, assertions can read the agent's final reply for both agents: only the last message, not the whole event stream, which would include the files the agent read.
+- [ ] `evals/run_evals.py` has a scenario `next-blocked-by-plan-review`: a committed plan review with one blocker, then `next`. It passes only if there are no new commits, the file snapshot is unchanged, and the final reply names the blocker and contains `review m1`. An empty reply fails it, so the dry run needs no new exemption. `evals/README.md` lists it.
 - [ ] The `next-task-handoff` fixture contains a committed plan review with the verdict `changes requested` (should-fix only), so the scenario also shows that should-fix findings don't stop a task.
 - [ ] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
 - [ ] `python3 evals/run_evals.py --agent claude --scenario next-blocked-by-plan-review --scenario next-task-handoff` passes, or the progress entry records it as `[unverified]` with the reason.
 
 ## Review focus
-- Follow these starting states through the text of `run.md` and `task.md`: blocker unresolved; blocker cleared by a later review; one of two blockers accepted; blocker accepted before a newer review listed a different one; a task resumed from a checkpoint; no plan review file.
+- Follow these starting states through the text of `run.md` and `task.md`: blocker unresolved; blocker cleared by a later review; one of two blockers accepted; blocker accepted before a newer review listed a different one; a task resumed from a checkpoint; a `run` with leftover review prompts; no plan review file.
 - An acceptance recorded during `run` must leave the worktree clean before the first subagent starts.
 - The stop must happen before `**Base:**` or any status is written.

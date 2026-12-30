@@ -140,3 +140,13 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 
 ### 2026-12-30 — m4 plan review
 - Reviewed the `m4` plan at `189e184`: 0 blockers, 5 should-fix (`m4-03` two, `m4-04` two, `m4-05` one), 6 nits. Verdict: changes requested ([full review](reviews/m4-plan-review.md)).
+
+### 2026-12-30 — m4 plan revised after its review
+- Resolved all 5 should-fix findings and 6 nits of the [plan review](reviews/m4-plan-review.md) in [m4-design.md](m4-design.md) and the task specs. The number, order and dependencies of the tasks didn't change.
+  - **Should-fix 1 (`m4-05`, D5):** no one can answer only when the request, or the agent that launched the session, says so. A plain `claude -p` plan prints its questions and writes nothing.
+  - **Should-fix 2 (`m4-03`, D3):** `task.md` and `plan.md` are in scope. `next` prints the milestone review or fix that is due, and `plan` stops on one unless the user says to go on.
+  - **Should-fix 3 (`m4-04`, D4):** reviewers check their own report for the Probes section before recording or merging anything. `run` stops on a report without one instead of starting a second reviewer.
+  - **Should-fix 4 (`m4-04`):** the eval's review prompt is built from the template of the skill being tested, so old and new runs each get their own.
+  - **Should-fix 5 (`m4-03`, D3):** the milestone summary has a fixed heading, `### <date> — Milestone <N> complete`, and older closed milestones are still recognized.
+  - **Nits:** 1 and 4 in `m4-01`, 2 and 3 in `m4-03`, 5 in `m4-05`, 6 in `m4-06`. For nit 1, `m4-01` has the evals check the agent's final reply, which makes the suggested `Scenario` field unnecessary.
+- **Not confirmed by the user:** the new choices in D3, D4 and D5 are planning defaults, like the rest. These edits haven't had an independent review.

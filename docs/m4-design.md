@@ -39,7 +39,7 @@ Chosen while planning. The user approved the five changes; these details are def
 
 - A milestone is **blocked by its plan review** when `docs/reviews/m<N>-plan-review.md` lists one or more `blocker` findings and nothing below clears them.
 - Two things clear a blocker: a later plan review that no longer lists it, or a dated `docs/progress.md` entry `### <date> — m<N> plan review blockers accepted` that names it. Only the user can accept a blocker, and an entry covers only the blockers it names.
-- `run`, `next` and `<task id>` stop before changing anything, name the blockers, and print `/milestone-tasks review m<N>`.
+- `run`, `next` and `<task id>` stop before changing anything, name the blockers, and print `/milestone-tasks review m<N>`. In `run`, the check comes before the commit it makes for leftover review prompts.
 - Open `should-fix` findings are named once and don't stop work.
 - No plan review file means nothing to check. Plan review stays optional.
 
@@ -49,12 +49,15 @@ The **Starting a new milestone** section of `SKILL.md` moves to `references/clos
 
 ### D3. The milestone review comes before closeout
 
-- **When it's due:** every task of `m<N>` is `done` with a settled review, the milestone has two or more tasks, and it has no milestone summary yet. A one-task milestone skips it, because the task review already covered the same diff.
+- **When it's due:** every task of `m<N>` is `done` with a settled review, the milestone has two or more tasks, and it isn't closed yet. A one-task milestone skips it, because the task review already covered the same diff.
+- **When a milestone is closed:** `docs/progress.md` has its summary under the heading `### <date> — Milestone <N> complete`, which `closeout.md` now requires. Milestones closed before this rule also count if they have a summary under another heading, or a `docs/archive/m<N>-progress.md`. A one-task milestone counts as closed once its review settles.
 - **Command:** `/milestone-tasks review m<N>`. The files decide what it means: all tasks done and settled is a milestone review; anything else is the existing plan review.
 - **State:** the review adds one row to the status table, `| m<N> | Milestone review | done | <last task id> | <review> |`, using the existing Review values. The row appears only once a review has run, so `next` never picks it up and older projects need no migration.
 - **Files:** the report goes to `docs/reviews/m<N>-review.md`, committed as `m<N> (milestone review):`.
 - **Question it answers:** does the finished milestone meet its goals, and do the tasks work together? It doesn't repeat each task's acceptance criteria.
-- **Fixes:** `/milestone-tasks fix m<N>` fixes all findings in one session, committed as `m<N> (milestone fix):`. Should-fix only settles as `fixes applied`. A fixed blocker gets one re-review of the fix diff. If a blocker is still open after that, stop and ask the user.
+- **Fixes:** `/milestone-tasks fix m<N>` fixes all findings in one session, committed as `m<N> (milestone fix):`. Should-fix only settles as `fixes applied`. A fixed blocker gets one re-review of the fix diff. If the review lists a blocker and a milestone fix has already been made, stop and ask the user; each further fix needs their yes.
+- **What a fresh session needs for the re-review:** the fix's log entry `### <date> — m<N> (milestone fix)` records the diff range (or the changed files without git) and names the fixed blockers. Counting those entries, or the `m<N> (milestone fix):` commits, shows whether the one re-review was used.
+- **No dead ends:** when no task is ready, `next` prints the `review m<N>` or `fix m<N>` that is due. `plan m<N+1>` stops and prints the same command if one is due for the milestone before it, and goes on only if the user says so. The review stays due, so the milestone can still be closed later. Planning ahead while that milestone still has open tasks works as it does today.
 - **Closeout** happens when the milestone review settles, or with the last task review for a one-task milestone.
 - **Pull requests:** under a per-task pull request rule, the review, its fixes and the closeout share one branch, `m<N>-review`, and one pull request.
 
@@ -65,12 +68,15 @@ The **Starting a new milestone** section of `SKILL.md` moves to `references/clos
 - For instructions and docs, a probe is a starting state followed through the text to see where it ends.
 - Behavior the spec doesn't mention is judged by what a reasonable user would expect. A crash on an unnamed input isn't a nit.
 - The rule against inventing defects stays. An approval with no findings is still a good result; it now has to show its work.
+- The reviewer checks its own report for the Probes section before it records a verdict, commits, closes a milestone or applies the **Finish rule**. A check afterwards is too late, because the work may already be merged. If `run` still finds a report without one, it stops and tells the user; it doesn't start a second reviewer. Running it again continues, because that review is already settled.
 
 ### D5. `plan` settles open questions once, then shows the breakdown
 
 - Facts are looked up on disk. Only decisions go to the user, all in one round, each with a recommended answer.
 - The task breakdown (id, title, what it delivers, dependencies) is shown for a yes before any file is written.
-- If no one can answer, the session uses its recommended answers and records each as `Assumption:` in the plan entry and in the affected task's `## Context`.
+- **No one can answer** only when the user's request, or the agent that launched the session, says so (for example "don't ask questions"). The session doesn't guess it from how it was started. It then uses its recommended answers, records each as `Assumption:` in the plan entry and in the affected task's `## Context`, and writes the plan without waiting for a yes.
+- In every other case it prints the questions or the breakdown and ends its turn without writing files. That includes a plain `claude -p "/milestone-tasks plan m1"`: it returns the questions, and the user runs it again with answers or with "no one can answer questions".
+- An answer that sets a lasting constraint also goes into the design doc, if there is one, and is committed with the plan. An assumption never does.
 - If nothing is open, it asks nothing. It never invents questions.
 
 ### D6. Failing test first, then the whole suite
@@ -78,6 +84,7 @@ The **Starting a new milestone** section of `SKILL.md` moves to `references/clos
 - A task that adds or changes behavior in a project with a test runner writes the test first, sees it fail for the expected reason, then implements. The progress entry quotes both runs.
 - Exempt: docs, configuration, refactors that keep behavior (existing tests pass before and after), and projects with no test runner. The entry says which exemption applies.
 - Before a task or fix is `done`, the project's full test command runs, not just the new test file. Every failure is reported by name, including ones the task didn't cause.
+- If the full suite fails and only an out-of-scope change would fix it, the session writes its checkpoint, naming the failing test, and then asks. A question alone leaves nothing on disk for the next session.
 
 ## Constraints on every m4 task
 
@@ -90,4 +97,4 @@ The **Starting a new milestone** section of `SKILL.md` moves to `references/clos
 
 ## After m4
 
-The installed copy of the skill that runs `m4` is v1.8.0, which has no milestone review. After `m4-07` is merged, run the new review on `m4` itself by pointing a fresh session at this repository's `skills/milestone-tasks/SKILL.md`.
+The installed copy of the skill that runs `m4` is v1.8.0, which has no milestone review and closes `m4` with its last task review. The new review will therefore find a closed milestone with its task entries in `docs/archive/m4-progress.md`, so tell it to run anyway. After `m4-07` is merged, run the new review on `m4` itself by pointing a fresh session at this repository's `skills/milestone-tasks/SKILL.md`.

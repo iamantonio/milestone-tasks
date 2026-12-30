@@ -1,6 +1,7 @@
 # m3-02: Archive finished milestones and prune stale gotchas
 
-**Status:** todo
+**Status:** done
+**Base:** a2aab8a
 **Depends on:** m3-01
 
 ## Goal
@@ -27,11 +28,11 @@ Out of scope:
 - Produces: milestone-boundary archival and gotcha-pruning rules in the skill and README, plus `docs/archive/m1-progress.md` and a leaner `docs/progress.md`.
 
 ## Acceptance criteria
-- [ ] `SKILL.md` ("Starting a new milestone") specifies archiving the completed milestone's detailed dated entries to `docs/archive/m<N>-progress.md`, linking the archive from the milestone summary, and pruning stale **Codebase Patterns & Gotchas** bullets while keeping active milestone entries in `docs/progress.md`.
-- [ ] `run-review.md` and `fix.md` explicitly allow committing `docs/archive/m<N>-progress.md` with `docs/progress.md` when settling a milestone's last review (preserving Mode 3's ban on editing source code, tests, or task specs).
-- [ ] `docs/archive/m1-progress.md` holds `m1`'s detailed dated entries with valid relative links, `docs/progress.md` retains the Milestone 1 summary + `m2` + `m3` entries, and `wc -c docs/progress.md` is less than half of its pre-task size (under 26,000 bytes).
-- [ ] `docs/progress.md`'s **Codebase Patterns & Gotchas** keeps all active repo invariants (validator, 8,000-byte `SKILL.md` limit, zero-dependency rule, frontmatter keys, Unicode hygiene, sequential task rule, owner publishing rule, invocation/path rules, commit order) with stale `m1` branch/step-transition notes removed.
-- [ ] `wc -c skills/milestone-tasks/SKILL.md` stays under 8,000 bytes, and `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0.
+- [x] `SKILL.md` ("Starting a new milestone") specifies archiving the completed milestone's detailed dated entries to `docs/archive/m<N>-progress.md`, linking the archive from the milestone summary, and pruning stale **Codebase Patterns & Gotchas** bullets while keeping active milestone entries in `docs/progress.md`.
+- [x] `run-review.md` and `fix.md` explicitly allow committing `docs/archive/m<N>-progress.md` with `docs/progress.md` when settling a milestone's last review (preserving Mode 3's ban on editing source code, tests, or task specs).
+- [x] `docs/archive/m1-progress.md` holds `m1`'s detailed dated entries with valid relative links, `docs/progress.md` retains the Milestone 1 summary + `m2` + `m3` entries, and `wc -c docs/progress.md` is less than half of its pre-task size (under 26,000 bytes).
+- [x] `docs/progress.md`'s **Codebase Patterns & Gotchas** keeps all active repo invariants (validator, 8,000-byte `SKILL.md` limit, zero-dependency rule, frontmatter keys, Unicode hygiene, sequential task rule, owner publishing rule, invocation/path rules, commit order) with stale `m1` branch/step-transition notes removed.
+- [x] `wc -c skills/milestone-tasks/SKILL.md` stays under 8,000 bytes, and `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0.
 
 ## Review focus
 - Relative links moved from `docs/progress.md` into `docs/archive/m1-progress.md` (they sit one directory deeper, and `validate.py` checks `docs/**/*.md`).

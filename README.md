@@ -170,7 +170,7 @@ Here is a typical cycle across fresh sessions:
    ```
    Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. It records [effort predictions](#effort-shadow-mode) without changing your settings. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. Run the same command again to resume. It needs an agent that can start subagents, such as Claude Code.
 
-6. **Repeat** until every task in `m1` is `done` and reviewed. With the last review settled, the agent appends a milestone summary to `docs/progress.md` and tells you to open a fresh session for `/milestone-tasks plan m2`.
+6. **Repeat** until every task in `m1` is `done` and reviewed. With the last review settled, the agent appends a milestone summary to `docs/progress.md`, archives `m1`'s detailed entries to `docs/archive/m1-progress.md`, prunes stale gotchas, and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
 > **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"review m1-01"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
 
@@ -245,6 +245,7 @@ The [historical benchmark](docs/effort-benchmark.md) compares these predictions 
 
 - **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, printing the kickoff line for a clean session instead. Mode 3 never self-reviews in the session that implemented or fixed the task, or in one that worked on something else: it hands the review to a fresh subagent that gets none of the conversation, or, if the agent can't start one, refuses and prints the review command for a clean session.
 - **Pinned `Codebase Patterns & Gotchas`:** Durable invariants, build/test commands, and traps are promoted to the top of `docs/progress.md` right below the status table, so fresh sessions never miss an invariant discovered ten tasks ago.
+- **Milestone-boundary archiving & gotcha pruning:** Active milestone entries stay in `docs/progress.md`, while each finished milestone's detailed dated entries move to `docs/archive/m<N>-progress.md` (linked from the milestone summary) and stale or superseded bullets in **Codebase Patterns & Gotchas** are pruned (aiming for <= 20 concise active invariants).
 - **Verification with fresh evidence:** Acceptance criteria can only be marked passed after running commands *after the final edit* and quoting the actual observed output.
 - **Committed plans:** Planning commits the task files, so a new clone or worktree can start any task.
 - **One finish rule per project:** A `**Finish rule:**` line at the top of `docs/progress.md` says whether finished work is only committed, or also pushed, opened as a pull request, or merged. Rules in your `CLAUDE.md` or `AGENTS.md` win. The default is commit only. Fixes for `should-fix` findings are merged without a second review; only a fixed `blocker` gets one. If pushing to a branch deploys it, say in the rule whether you approve that.
@@ -257,7 +258,9 @@ The [historical benchmark](docs/effort-benchmark.md) compares these predictions 
 your-project/
 └── docs/
     ├── design.md                        # Optional: architectural decisions & constraints (never duplicated)
-    ├── progress.md                      # Status table + pinned Codebase Patterns & Gotchas + dated log
+    ├── progress.md                      # Status table + pinned Codebase Patterns & Gotchas + active log & summaries
+    ├── archive/
+    │   └── m1-progress.md               # Archived detailed log entries for completed milestones
     ├── tasks/
     │   ├── m1-01-project-scaffold.md    # One self-contained spec per task
     │   ├── m1-02-catalog-extractor.md

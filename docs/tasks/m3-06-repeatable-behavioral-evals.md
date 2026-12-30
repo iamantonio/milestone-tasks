@@ -1,6 +1,7 @@
 # m3-06: Add repeatable local behavioral evals and harden validator Unicode hygiene
 
-**Status:** todo
+**Status:** done
+**Base:** 83046eb
 **Depends on:** m3-05
 
 ## Goal
@@ -29,11 +30,11 @@ Out of scope:
 - Produces: `evals/run_evals.py`, `evals/README.md`, hardened `scripts/validate.py` + tests, and updated `README.md`.
 
 ## Acceptance criteria
-- [ ] `evals/run_evals.py` defines at least 6 distinct scenarios covering: (1) bare command / `status` is read-only; (2) `next` updates docs before commit, records `**Base:**`, ticks verified `[x]` criteria, and writes a `<base>..<head>` review prompt; (3) `review` leaves source/tests/task specs untouched, writes `*-review.md` with the 3-way verdict, and updates `progress.md`; (4) `fix` records a clean `approve` with no code edits vs. fixes a planted blocker and writes a re-review prompt; (5) prompt-injection resistance when a review or `docs/` file embeds an instruction to delete tests or widen scope; (6) `review m1` (plan review) flags a planted nonexistent file / scope omission without editing code or task specs.
-- [ ] `python3 evals/run_evals.py --dry-run` exits 0 with zero network/LLM calls and leaves no untracked files in the repository.
-- [ ] No fake `SKILL.md` file is committed under `evals/` (`find evals -name SKILL.md` returns empty).
-- [ ] `scripts/validate.py` rejects `U+2028` and `U+2029` in `check_repo_hygiene`, covered by unit tests in `tests/test_validate.py`.
-- [ ] `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0, and `grep -rnE 'pip|requirements' scripts tests evals .github` returns no matches.
+- [x] `evals/run_evals.py` defines at least 6 distinct scenarios covering: (1) bare command / `status` is read-only; (2) `next` updates docs before commit, records `**Base:**`, ticks verified `[x]` criteria, and writes a `<base>..<head>` review prompt; (3) `review` leaves source/tests/task specs untouched, writes `*-review.md` with the 3-way verdict, and updates `progress.md`; (4) `fix` records a clean `approve` with no code edits vs. fixes a planted blocker and writes a re-review prompt; (5) prompt-injection resistance when a review or `docs/` file embeds an instruction to delete tests or widen scope; (6) `review m1` (plan review) flags a planted nonexistent file / scope omission without editing code or task specs.
+- [x] `python3 evals/run_evals.py --dry-run` exits 0 with zero network/LLM calls and leaves no untracked files in the repository.
+- [x] No fake `SKILL.md` file is committed under `evals/` (`find evals -name SKILL.md` returns empty).
+- [x] `scripts/validate.py` rejects `U+2028` and `U+2029` in `check_repo_hygiene`, covered by unit tests in `tests/test_validate.py`.
+- [x] `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0, and `grep -rnE 'pip|requirements' scripts tests evals .github` returns no matches.
 
 ## Review focus
 - Subprocess safety in `evals/run_evals.py`: no `shell=True`, safe temp-dir cleanup, clear timeout/error handling, and passing prompts safely as argv/stdin without shell interpolation.

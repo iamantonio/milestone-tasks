@@ -39,7 +39,8 @@ Chosen while planning. The user approved the five changes; these details are def
 
 - A milestone is **blocked by its plan review** when `docs/reviews/m<N>-plan-review.md` lists one or more `blocker` findings and nothing below clears them.
 - Two things clear a blocker: a later plan review that no longer lists it, or a dated `docs/progress.md` entry `### <date> — m<N> plan review blockers accepted` that names it. Only the user can accept a blocker, and an entry covers only the blockers it names.
-- `run`, `next` and `<task id>` stop before changing anything, name the blockers, and print `/milestone-tasks review m<N>`. In `run`, the check comes before the commit it makes for leftover review prompts.
+- `run`, `next` and `<task id>` stop before changing anything, name the blockers, and print `/milestone-tasks review m<N>` in the form the **Kickoff line** rules give. In `run`, the check comes before the commit it makes for leftover review prompts.
+- The stop applies only while a task of `m<N>` isn't `done`. Once they all are, the plan is built and its old blockers no longer matter.
 - Open `should-fix` findings are named once and don't stop work.
 - No plan review file means nothing to check. Plan review stays optional.
 
@@ -51,12 +52,17 @@ The **Starting a new milestone** section of `SKILL.md` moves to `references/clos
 
 - **When it's due:** every task of `m<N>` is `done` with a settled review, the milestone has two or more tasks, and it isn't closed yet. A one-task milestone skips it, because the task review already covered the same diff.
 - **When a milestone is closed:** `docs/progress.md` has its summary under the heading `### <date> — Milestone <N> complete`, which `closeout.md` now requires. Milestones closed before this rule also count if they have a summary under another heading, or a `docs/archive/m<N>-progress.md`. A one-task milestone counts as closed once its review settles.
-- **Command:** `/milestone-tasks review m<N>`. The files decide what it means: all tasks done and settled is a milestone review; anything else is the existing plan review.
+- **Command:** `/milestone-tasks review m<N>`. The files decide what it means:
+  - every task `done` and settled: the milestone review;
+  - every task `done`, but a task review not settled: no review. It names that task and prints its `review` or `fix` command;
+  - a task not `done`: the existing plan review.
 - **State:** the review adds one row to the status table, `| m<N> | Milestone review | done | <last task id> | <review> |`, using the existing Review values. The row appears only once a review has run, so `next` never picks it up and older projects need no migration.
 - **Files:** the report goes to `docs/reviews/m<N>-review.md`, committed as `m<N> (milestone review):`.
 - **Question it answers:** does the finished milestone meet its goals, and do the tasks work together? It doesn't repeat each task's acceptance criteria.
-- **Fixes:** `/milestone-tasks fix m<N>` fixes all findings in one session, committed as `m<N> (milestone fix):`. Should-fix only settles as `fixes applied`. A fixed blocker gets one re-review of the fix diff. If the review lists a blocker and a milestone fix has already been made, stop and ask the user; each further fix needs their yes.
-- **What a fresh session needs for the re-review:** the fix's log entry `### <date> — m<N> (milestone fix)` records the diff range (or the changed files without git) and names the fixed blockers. Counting those entries, or the `m<N> (milestone fix):` commits, shows whether the one re-review was used.
+- **Fixes:** `/milestone-tasks fix m<N>` fixes all findings in one session, committed as `m<N> (milestone fix):`. Should-fix only settles as `fixes applied`. Every fix of a blocker sets `pending` and gets one re-review of that fix's diff, including a second or later fix.
+- **Fix limit:** only the first milestone fix may fix a blocker without asking. If the review lists a blocker and a milestone fix has already been made, stop and let the user choose: another fix, which gets its own re-review, or accepting the blocker. A plain `fix m<N>` isn't a yes to another fix; it asks.
+- **Accepting a blocker:** only the user can do it, at any point. `fix m<N>` records it as a dated entry `### <date> — m<N> milestone review blockers accepted` that names each accepted blocker, committed as `m<N> (milestone review):`. An entry covers only the blockers it names. From then on the review counts as if it didn't list them, and a re-review doesn't list them again. If no other `blocker` or `should-fix` is open, Review becomes `fixes applied` and the milestone closes; otherwise the rest is fixed as above. The milestone summary lists accepted blockers as unresolved findings.
+- **What a fresh session needs for the re-review:** the fix's log entry `### <date> — m<N> (milestone fix)` records the diff range (or the changed files without git) and names the fixed blockers. Review `pending` means the latest fix still needs its re-review. Counting those entries, or the `m<N> (milestone fix):` commits, shows whether the next blocker fix needs the user's yes.
 - **No dead ends:** when no task is ready, `next` prints the `review m<N>` or `fix m<N>` that is due. `plan m<N+1>` stops and prints the same command if one is due for the milestone before it, and goes on only if the user says so. The review stays due, so the milestone can still be closed later. Planning ahead while that milestone still has open tasks works as it does today.
 - **Closeout** happens when the milestone review settles, or with the last task review for a one-task milestone.
 - **Pull requests:** under a per-task pull request rule, the review, its fixes and the closeout share one branch, `m<N>-review`, and one pull request.
@@ -74,7 +80,7 @@ The **Starting a new milestone** section of `SKILL.md` moves to `references/clos
 
 - Facts are looked up on disk. Only decisions go to the user, all in one round, each with a recommended answer.
 - The task breakdown (id, title, what it delivers, dependencies) is shown for a yes before any file is written.
-- **No one can answer** only when the user's request, or the agent that launched the session, says so (for example "don't ask questions"). The session doesn't guess it from how it was started. It then uses its recommended answers, records each as `Assumption:` in the plan entry and in the affected task's `## Context`, and writes the plan without waiting for a yes.
+- **No one can answer** only when the user's request, or the agent that launched the session, says so (for example "don't ask questions"). The session doesn't guess it from how it was started. It then uses its recommended answers, records each as `Assumption:` in the plan entry and in the affected task's `## Context`, and writes the plan without waiting for a yes. This covers the plan's own questions only: `plan` still stops when a review or fix of the milestone before it is due (D3), unless the request says to go on.
 - In every other case it prints the questions or the breakdown and ends its turn without writing files. That includes a plain `claude -p "/milestone-tasks plan m1"`: it returns the questions, and the user runs it again with answers or with "no one can answer questions".
 - An answer that sets a lasting constraint also goes into the design doc, if there is one, and is committed with the plan. An assumption never does.
 - If nothing is open, it asks nothing. It never invents questions.
@@ -91,6 +97,7 @@ The **Starting a new milestone** section of `SKILL.md` moves to `references/clos
 - `npx skills` installs from the default branch, so each merged task must leave the skill consistent on its own.
 - `SKILL.md` stays under 8,000 bytes (7,680 at the start of `m4`).
 - A mode never opens another mode's file. A shared helper file is opened only at a step that names it, and `SKILL.md` links every file in `references/`.
+- Step numbers in `task.md`, `fix.md` and `run-review.md` stay the same, because other files point at them (for example `SKILL.md` and `write-review-prompt.md` at `task.md` step 9 and `fix.md` step 8). Extend an existing step instead of inserting one. `grep -rn "step [0-9]" skills` lists the pointers.
 - Zero dependencies in the skill, `scripts/`, `tests/` and `evals/`.
 - Live evals make paid model calls. A spec that asks for one accepts `[unverified]` with the reason when the user hasn't approved live calls or the CLI isn't available.
 - Rejected again for `m4`: parallel worktrees, a command-line tool, lifecycle hooks, agent personas and extra review rounds.

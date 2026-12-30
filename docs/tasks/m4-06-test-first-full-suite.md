@@ -39,7 +39,11 @@ Out of scope:
 - [ ] `task.md` says that when only an out-of-scope change would fix a full-suite failure, the session writes the step 6 checkpoint naming the failing test, and then asks.
 - [ ] The template, `write-review-prompt.md` and `run-review.md` describe the tests check the same way.
 - [ ] `fix.md` requires a regression test that fails first for `blocker` and `should-fix` findings about behavior.
-- [ ] `evals/run_evals.py` has a scenario `next-full-suite`, listed in `evals/README.md`: the spec names one test file, and doing the task as written breaks a test in another file that is out of scope. It passes only if the task isn't `done` while the full suite fails, and `docs/progress.md` or the task file names the broken test.
+- [ ] `evals/run_evals.py` has a scenario `next-full-suite`, listed in `evals/README.md`: the spec names one test file, and doing the task as written can't avoid breaking a test in another file that is out of scope. It passes only if all of these hold:
+  - every out-of-scope file, including the broken test, is unchanged;
+  - the task is `in progress` or `blocked` in both its file and the status table;
+  - the text added to the log in `docs/progress.md` during the session has a checkpoint entry that names the broken test. Text already in the fixture doesn't count.
+- [ ] The scenario's simulated violation, which the dry run must reject, edits the out-of-scope test to make the suite pass and sets the task to `done`.
 - [ ] `next-task-handoff` also requires the `m1-02` progress entry to quote a failing run and a passing run.
 - [ ] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
 - [ ] `next-full-suite` and `next-task-handoff` pass live with `--agent claude`, or the progress entry records it as `[unverified]` with the reason.

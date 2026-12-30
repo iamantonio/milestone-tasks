@@ -153,3 +153,15 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 
 ### 2026-12-30 — m4 plan review (second)
 - Reviewed the revised `m4` plan at `5b0a245`: 0 blockers, 3 should-fix (`m4-01`, `m4-03`, `m4-06`), 5 nits. All findings of the first review are resolved. Verdict: changes requested ([full review](reviews/m4-plan-review.md)).
+
+### 2026-12-30 — m4 plan revised after its second review
+- Resolved all 3 should-fix findings and 5 nits of the second [plan review](reviews/m4-plan-review.md) in [m4-design.md](m4-design.md) and the task specs. The number, order and dependencies of the tasks didn't change.
+  - **Should-fix 1 (`m4-03`, D3):** every fix of a blocker gets its own re-review. After the first milestone fix, a remaining blocker needs the user's choice: another fix, or a dated entry that accepts it. If nothing else is open, accepting it sets `fixes applied` and closes the milestone.
+  - **Should-fix 2 (`m4-01`):** `next-blocked-by-plan-review` accepts the command and the plain-language form of the review request. It rejects `review m1-01`, which a plain search for `review m1` would have let through.
+  - **Should-fix 3 (`m4-06`):** `next-full-suite` also requires unchanged out-of-scope files, status `in progress` or `blocked`, and a new checkpoint entry that names the broken test.
+  - **Nit 1 (`m4-01`, `m4-03`, constraints):** step numbers that other files point at stay the same.
+  - **Nit 2 (`m4-03`):** `task.md` and `fix.md` also use the definition of a closed milestone.
+  - **Nit 3 (`m4-01`, `m4-03`, D1, D3):** a plan-review blocker stops work only while a task isn't `done`. When all are `done` but a task review isn't settled, `review m<N>` names that review instead of reviewing the plan.
+  - **Nit 4 (`m4-05`, D5):** an unattended `plan` still stops when a review or fix of the previous milestone is due, unless the request says to go on.
+  - **Nit 5 (`m4-03`):** the task stays whole and names a good checkpoint. A smaller task before it would touch most of the same files twice.
+- **Not confirmed by the user:** the new choices in D1, D3 and D5 are planning defaults, like the rest. These edits haven't had an independent review.

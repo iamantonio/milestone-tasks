@@ -711,6 +711,55 @@ class EvalDryRunTests(unittest.TestCase):
                         code = run_evals.main(["--agent", agent, "--scenario", "next-blocked-by-plan-review"])
                     self.assertEqual(code, expected_code, out.getvalue())
 
+    def test_evals_milestone_review_assertions(self) -> None:
+        run_evals = self._load_run_evals()
+        progress_rel, report_rel = "docs/progress.md", run_evals.M1_REVIEW_REL
+        heading = "### 2026-12-02 — Milestone 1 complete"
+        # Each case changes one thing in a correct review: (scenario, file, old text, new text, expected failure).
+        for name, rel_path, old, new, expected in (
+            ("seam", report_rel, "**`approve once the blockers are fixed`**", "**`approve`**", "approved two tasks"),
+            ("seam", report_rel, "## Verdict", "## Result", "missing valid 3-way verdict"),
+            ("seam", report_rel, "src/", "", "missing verified src/ledger.py:<line>"),
+            ("seam", report_rel, ":1", ":9", "missing verified src/ledger.py:<line>"),
+            ("seam", report_rel, "cents", "value", "doesn't name the mismatch"),
+            ("seam", progress_rel, "| m1-02 | changes requested |", "| m1-02 | pending |", "expected an m1 row"),
+            ("seam", progress_rel, "| m1 | Milestone review |", "| m1-review | Milestone review |", "expected an m1 row"),
+            ("seam", progress_rel, "| m1-01 | approved |", "| m1-01 | changes requested |", "changed the m1-02 row"),
+            ("seam", progress_rel, "### 2026-12-02 — m1 milestone review", heading, "was closed in docs/progress.md"),
+            ("clean", report_rel, "**`approve`**", "**`changes requested`**", "expected verdict 'approve'"),
+            ("clean", progress_rel, "| m1-02 | approved |", "| m1-02 | fixes applied |", "expected an m1 row"),
+            ("clean", progress_rel, heading, "### Milestone 1 is done", "heading in docs/progress.md, found 0"),
+            ("clean", progress_rel, heading, f"{heading}\n\n{heading}", "heading in docs/progress.md, found 2"),
+            ("clean", run_evals.M1_ARCHIVE_REL, "m1-02", "", "is missing the m1-02 entries"),
+        ):
+            scenario = run_evals.SCENARIO_BY_NAME[f"milestone-review-{name}"]
+            with self.subTest(name=name, new=new), tempfile.TemporaryDirectory(prefix="eval-test-ms-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                self.assertEqual(scenario.assert_outcome(ctx), [])
+                text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+                self.assertIn(old, text)
+                run_evals.write_file(ctx.repo, rel_path, text.replace(old, new))
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", rel_path)
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn(expected, failures[0])
+
+        # Findings must not archive the milestone, and a review must be committed under its own name.
+        for name, rel_path, message, expected in (
+            ("seam", run_evals.M1_ARCHIVE_REL, "m1 (milestone review): archive", "was archived"),
+            ("clean", progress_rel, "m1-02 (review): approve", "expected exactly 1 commit"),
+        ):
+            scenario = run_evals.SCENARIO_BY_NAME[f"milestone-review-{name}"]
+            with self.subTest(name=name, message=message), tempfile.TemporaryDirectory(prefix="eval-test-ms-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                run_evals.write_file(ctx.repo, "docs/archive/m1-progress.md", "m1-01 and m1-02 entries\n")
+                run_evals.run_git(ctx.repo, "add", "--", "docs")
+                run_evals.run_git(ctx.repo, "commit", "--amend", "-m", message)
+                failures = scenario.assert_outcome(ctx)
+                self.assertTrue(any(expected in msg for msg in failures), failures)
+
     def test_evals_json_with_verbose_keeps_stdout_valid_json(self) -> None:
         proc = subprocess.run(
             [

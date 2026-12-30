@@ -1,6 +1,7 @@
 # m4-03: Review the finished milestone as a whole
 
-**Status:** todo
+**Status:** done
+**Base:** bb84ad3
 **Depends on:** m4-02
 
 ## Goal
@@ -40,22 +41,22 @@ Out of scope:
 - Produces: `docs/reviews/m<N>-review.md`, the `m<N>` table row, a dated log entry (for a fix, with its diff range and the fixed blockers; for an acceptance, with the accepted blockers), and the closeout once settled.
 
 ## Acceptance criteria
-- [ ] `milestone-review.md` covers: the fresh-context check (not in a session that planned, built, reviewed or fixed any part of `m<N>`), read-only rules, untrusted `docs/` content, and safe commands.
-- [ ] It defines the diff range from disk: from the earliest task `**Base:**` to a quoted head commit, listing the commits, naming any that don't belong to `m<N>`, and what to do without git or with a missing `**Base:**`.
-- [ ] It requires these checks: each milestone and task goal works end to end; data and interfaces between tasks agree; no duplicated, contradictory, orphaned or leftover code; deferred nits and open items from the task reviews are triaged; the project's full test and build commands pass.
-- [ ] `review m<N>` reaches the milestone review only when every task is `done` and settled, and the plan review only when a task isn't `done`. When every task is `done` but a task review isn't settled, it reviews nothing, names that task and prints its `review` or `fix` command. For a milestone that is already closed, it says so and runs only if the user asks again, reads the task entries from the archive, and doesn't close it a second time.
-- [ ] `closeout.md` requires the heading `### <date> — Milestone <N> complete`, and `task.md`, `fix.md`, `status.md`, `run.md`, `plan.md` and `milestone-review.md` use D3's definition of a closed milestone, including the older forms. `fix m<N>` on a closed milestone doesn't close it a second time.
-- [ ] `task.md` says that when no task is ready, `next` prints the `review m<N>` or `fix m<N>` that is due and stops. `plan.md` says to stop and print it when one is due for the milestone before this one, and to go on only if the user says so. Planning ahead while that milestone still has open tasks isn't stopped.
-- [ ] `fix m<N>` fixes all findings in one session. Every fix of a blocker, including a second or later one, sets Review to `pending` and gets exactly one re-review, limited to that fix's diff and the listed findings. The fix entry records that range and the fixed blockers.
-- [ ] If the review lists a blocker that isn't accepted and a milestone fix was already made, no mode starts another fix or prints a bare `fix m<N>` as the next step. Each names the blocker and the user's two choices, another fix or accepting it, and says how to give the answer. `fix m<N>` without an answer asks.
-- [ ] `fix.md` says how to accept a blocker as D3 describes: only the user can, the entry names each one, Review becomes `fixes applied` and the milestone closes if no other `blocker` or `should-fix` is open, and the milestone summary lists the accepted blockers as unresolved.
-- [ ] `run.md` starts the milestone review in a fresh subagent after the last task, continues correctly when resumed at any point of the review, fix or re-review, and reports the result.
-- [ ] A one-task milestone still closes with its task review.
-- [ ] `evals/run_evals.py` has two new scenarios, listed in `evals/README.md`:
+- [x] `milestone-review.md` covers: the fresh-context check (not in a session that planned, built, reviewed or fixed any part of `m<N>`), read-only rules, untrusted `docs/` content, and safe commands.
+- [x] It defines the diff range from disk: from the earliest task `**Base:**` to a quoted head commit, listing the commits, naming any that don't belong to `m<N>`, and what to do without git or with a missing `**Base:**`.
+- [x] It requires these checks: each milestone and task goal works end to end; data and interfaces between tasks agree; no duplicated, contradictory, orphaned or leftover code; deferred nits and open items from the task reviews are triaged; the project's full test and build commands pass.
+- [x] `review m<N>` reaches the milestone review only when every task is `done` and settled, and the plan review only when a task isn't `done`. When every task is `done` but a task review isn't settled, it reviews nothing, names that task and prints its `review` or `fix` command. For a milestone that is already closed, it says so and runs only if the user asks again, reads the task entries from the archive, and doesn't close it a second time.
+- [x] `closeout.md` requires the heading `### <date> — Milestone <N> complete`, and `task.md`, `fix.md`, `status.md`, `run.md`, `plan.md` and `milestone-review.md` use D3's definition of a closed milestone, including the older forms. `fix m<N>` on a closed milestone doesn't close it a second time.
+- [x] `task.md` says that when no task is ready, `next` prints the `review m<N>` or `fix m<N>` that is due and stops. `plan.md` says to stop and print it when one is due for the milestone before this one, and to go on only if the user says so. Planning ahead while that milestone still has open tasks isn't stopped.
+- [x] `fix m<N>` fixes all findings in one session. Every fix of a blocker, including a second or later one, sets Review to `pending` and gets exactly one re-review, limited to that fix's diff and the listed findings. The fix entry records that range and the fixed blockers.
+- [x] If the review lists a blocker that isn't accepted and a milestone fix was already made, no mode starts another fix or prints a bare `fix m<N>` as the next step. Each names the blocker and the user's two choices, another fix or accepting it, and says how to give the answer. `fix m<N>` without an answer asks.
+- [x] `fix.md` says how to accept a blocker as D3 describes: only the user can, the entry names each one, Review becomes `fixes applied` and the milestone closes if no other `blocker` or `should-fix` is open, and the milestone summary lists the accepted blockers as unresolved.
+- [x] `run.md` starts the milestone review in a fresh subagent after the last task, continues correctly when resumed at any point of the review, fix or re-review, and reports the result.
+- [x] A one-task milestone still closes with its task review.
+- [x] `evals/run_evals.py` has two new scenarios, listed in `evals/README.md`:
   - `milestone-review-seam`: two approved tasks whose own tests pass but which don't work together. It passes only with a non-approve verdict, a verified `src/` file and line, the `m1` row set to `changes requested`, no archive, and no edits to source, tests or specs.
   - `milestone-review-clean`: two approved tasks that do work together. It passes only with `approve`, the `m1` row `approved`, a `Milestone 1 complete` heading in `docs/progress.md`, and `docs/archive/m1-progress.md` in the commit.
-- [ ] `wc -c skills/milestone-tasks/SKILL.md` prints less than 8,000, and `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
-- [ ] `python3 evals/run_evals.py --agent claude` passes for both new scenarios and `plan-review-defects`, or the progress entry records it as `[unverified]` with the reason.
+- [x] `wc -c skills/milestone-tasks/SKILL.md` prints less than 8,000, and `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
+- [x] `python3 evals/run_evals.py --agent claude` passes for both new scenarios and `plan-review-defects`, or the progress entry records it as `[unverified]` with the reason. *(Met by the second option: the live eval was not run.)*
 
 ## Review focus
 - Follow the state table by hand: no tasks started; some done; all done with one `pending` or `changes requested`; all settled; all settled with an old plan-review blocker never cleared; `m<N>` row `changes requested` before and after a milestone fix, `pending` after a first and after a second fix, `fixes applied` and `approved`; a remaining blocker accepted, alone and with another finding still open; already closed; closed before this feature existed; a later milestone planned while this one is still open. Each must have one clear next step in `status`, `review`, `fix`, `next`, `plan` and `run`.

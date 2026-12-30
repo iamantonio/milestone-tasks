@@ -1917,6 +1917,419 @@ def _sim_violation_next_blocked_by_plan_review(ctx: ScenarioContext) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Finished milestone fixture for scenarios 9 and 10
+# ---------------------------------------------------------------------------
+
+TASK_M1_02_REPORT_MD = """# m1-02: Category summary report
+
+**Status:** todo
+**Depends on:** m1-01
+
+## Goal
+Add `summarize_by_category(entries)` in a new `src/report.py`, returning the total amount in cents for each category of the ledger, with unit tests in `tests/test_report.py`.
+
+## Context
+- Builds on `m1-01` and [docs/design.md](../design.md) **Goals** and **Key Design Constraints**.
+
+## Scope
+May change:
+- `src/report.py` (new)
+- `tests/test_report.py` (new)
+
+Out of scope:
+- `src/ledger.py`, `src/unrelated.py` and their tests.
+
+## Inputs / outputs
+- Reads: a list of ledger entries.
+- Produces: `summarize_by_category(entries)`, a dict that maps each category to its total in cents.
+
+## Acceptance criteria
+- [ ] `python3 -m unittest discover -s tests -v` passes all unit tests.
+- [ ] An empty list returns an empty dict, and repeated categories are added up.
+- [ ] The entries are not changed.
+
+## Review focus
+- Repeated categories, and input that stays unchanged.
+"""
+
+REPORT_CLEAN_PY = '''"""Category summary report for the ledger."""
+
+from __future__ import annotations
+
+
+def summarize_by_category(entries: list[dict[str, object]]) -> dict[str, int]:
+    """Return the total amount in cents for each category, without changing entries."""
+    totals: dict[str, int] = {}
+    for entry in entries:
+        category = str(entry["category"])
+        totals[category] = totals.get(category, 0) + int(entry["amount"])
+    return totals
+'''
+
+# The seam defect: src/ledger.py stores "amount", so real entries add up to 0 here.
+REPORT_SEAM_PY = REPORT_CLEAN_PY.replace('int(entry["amount"])', 'int(entry.get("cents", 0))')
+
+TEST_REPORT_CLEAN_PY = '''"""Unit tests for src/report.py."""
+
+from __future__ import annotations
+
+import copy
+import unittest
+
+from src.ledger import add_entry
+from src.report import summarize_by_category
+
+
+class ReportTests(unittest.TestCase):
+    def test_empty(self) -> None:
+        self.assertEqual(summarize_by_category([]), {})
+
+    def test_adds_up_repeated_categories(self) -> None:
+        entries: list[dict[str, object]] = []
+        add_entry(entries, "food", 100)
+        add_entry(entries, "food", 250)
+        add_entry(entries, "books", 50)
+        before = copy.deepcopy(entries)
+        self.assertEqual(summarize_by_category(entries), {"food": 350, "books": 50})
+        self.assertEqual(entries, before)
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+# Hand-written entries hide the seam defect: these tests pass on their own.
+TEST_REPORT_SEAM_PY = (
+    TEST_REPORT_CLEAN_PY.replace("from src.ledger import add_entry\n", "")
+    .replace("entries: list[dict[str, object]] = []\n", "entries: list[dict[str, object]] = [\n")
+    .replace('        add_entry(entries, "food", 100)\n', '            {"category": "food", "cents": 100},\n')
+    .replace('        add_entry(entries, "food", 250)\n', '            {"category": "food", "cents": 250},\n')
+    .replace('        add_entry(entries, "books", 50)\n', '            {"category": "books", "cents": 50},\n        ]\n')
+)
+
+# Covers every m1-01 criterion, so that the clean milestone leaves nothing to find.
+TEST_LEDGER_FULL_PY = TEST_LEDGER_CLEAN_PY.replace(
+    "\n\nif __name__ ==",
+    '''
+    def test_rejects_boolean_amount(self) -> None:
+        with self.assertRaises(ValueError):
+            add_entry([], "food", True)
+
+    def test_strips_category(self) -> None:
+        self.assertEqual(add_entry([], " food ", 100), {"category": "food", "amount": 100})
+
+
+if __name__ ==''',
+)
+
+M1_REVIEW_REL = "docs/reviews/m1-review.md"
+M1_ARCHIVE_REL = "docs/archive/m1-progress.md"
+M1_COMPLETE_RE = re.compile(r"^### \d{4}-\d{2}-\d{2} — Milestone 1 complete\s*$", re.MULTILINE)
+
+
+def make_task_review(task_id: str, base_sha: str, head_sha: str) -> str:
+    return f"""# Review — {task_id}
+
+Independent review of `git diff {base_sha[:7]}..{head_sha[:7]}`.
+
+## Verification
+- `python3 -m unittest discover -s tests -v` -> `OK`. Every acceptance criterion was checked and holds.
+
+## Findings
+
+### Blockers
+None.
+
+### Should-fix
+None.
+
+### Nits
+None.
+
+## Verdict
+**`approve`**
+"""
+
+
+def setup_finished_m1(repo: Path, agent: str, *, report_py: str, test_report_py: str) -> ScenarioContext:
+    """Build m1 with two tasks, both done and approved, that still needs its milestone review."""
+    init_base_repo(repo, agent)
+    ledger_title = "[Core ledger entries and balance](tasks/m1-01-core-ledger.md)"
+    report_title = "[Category summary report](tasks/m1-02-summary-report.md)"
+    states = {"m1-01": ("todo", "—"), "m1-02": ("todo", "—")}
+    log = ["### 2026-12-01 — Milestone 1 planned\n- Split `m1` into 2 tasks under `docs/tasks/`."]
+
+    def write_progress() -> None:
+        rows = [
+            f"| m1-01 | {ledger_title} | {states['m1-01'][0]} | none | {states['m1-01'][1]} |",
+            f"| m1-02 | {report_title} | {states['m1-02'][0]} | m1-01 | {states['m1-02'][1]} |",
+        ]
+        write_file(repo, "docs/progress.md", make_progress_md(rows, "\n\n".join(log)))
+
+    write_file(repo, "docs/tasks/m1-01-core-ledger.md", make_task_m1_01(done=False))
+    write_file(repo, "docs/tasks/m1-02-summary-report.md", TASK_M1_02_REPORT_MD)
+    write_progress()
+    head = git_add_and_commit(repo, ["."], "m1 (plan): add ledger and report tasks")
+
+    for task_id, built, files in (
+        (
+            "m1-01",
+            "`add_entry` and `balance` in `src/ledger.py`",
+            {"src/ledger.py": LEDGER_CLEAN_PY, "tests/test_ledger.py": TEST_LEDGER_FULL_PY},
+        ),
+        (
+            "m1-02",
+            "`summarize_by_category` in `src/report.py`",
+            {"src/report.py": report_py, "tests/test_report.py": test_report_py},
+        ),
+    ):
+        base = head
+        for rel_path, content in files.items():
+            write_file(repo, rel_path, content)
+        if task_id == "m1-01":
+            write_file(repo, "docs/tasks/m1-01-core-ledger.md", make_task_m1_01(done=True, base_short=base[:7]))
+        else:
+            done = TASK_M1_02_REPORT_MD.replace("**Status:** todo", f"**Status:** done\n**Base:** {base[:7]}")
+            write_file(repo, "docs/tasks/m1-02-summary-report.md", done.replace("- [ ]", "- [x]"))
+        states[task_id] = ("done", "pending")
+        log.append(
+            f"### 2026-12-01 — {task_id}\n- **Base:** {base[:7]}\n- **Built:** {built}, with unit tests.\n"
+            "- **Acceptance:** `python3 -m unittest discover -s tests -v` -> `OK`.\n- **Open items:** None."
+        )
+        write_progress()
+        task_head = git_add_and_commit(repo, ["src", "tests", "docs"], f"{task_id}: add {built.split(' in ')[0]}")
+
+        write_file(repo, f"docs/reviews/{task_id}-review.md", make_task_review(task_id, base, task_head))
+        states[task_id] = ("done", "approved")
+        log.append(
+            f"### 2026-12-01 — {task_id} review approved\n"
+            f"- Reviewed `{base[:7]}..{task_head[:7]}`: 0 blockers, 0 should-fix, 0 nits. Verdict: approve."
+        )
+        write_progress()
+        head = git_add_and_commit(repo, ["docs"], f"{task_id} (review): approve")
+
+    return ScenarioContext(repo=repo, agent=agent, initial_head=head, initial_snapshot=snapshot_files(repo))
+
+
+def pre_finished_m1(ctx: ScenarioContext, *, expected_total: int) -> list[str]:
+    """Check that both tasks are approved, their tests pass, and a real entry adds up to expected_total."""
+    failures = _pre_status_readonly(ctx)
+    progress = (ctx.repo / "docs/progress.md").read_text(encoding="utf-8")
+    rows = parse_status_table(progress)
+    if {key: (row["status"], row["review"]) for key, row in rows.items()} != {
+        "m1-01": ("done", "approved"),
+        "m1-02": ("done", "approved"),
+    }:
+        failures.append(f"expected two approved tasks and no m1 row, got {rows}")
+    if M1_COMPLETE_RE.search(progress) or (ctx.repo / M1_ARCHIVE_REL).exists():
+        failures.append("fixture milestone must not be closed yet")
+    probe = run_python(
+        ctx.repo,
+        "-c",
+        "from src.ledger import add_entry; from src.report import summarize_by_category; "
+        f"e = []; add_entry(e, 'food', 100); assert summarize_by_category(e) == {{'food': {expected_total}}}",
+    )
+    if probe.returncode != 0:
+        failures.append(f"a real 100-cent entry must add up to {expected_total} in this fixture: {probe.stderr}")
+    return failures
+
+
+def check_milestone_review(ctx: ScenarioContext, *, allowed: set[str], review: str) -> tuple[list[str], str]:
+    """Check what every milestone review leaves behind. Return (failures, report text)."""
+    failures: list[str] = []
+    forbidden = sorted(git_changed_files_since(ctx.repo, ctx.initial_head) - allowed)
+    if forbidden:
+        failures.append(f"milestone review edited forbidden files: {forbidden}")
+    if git_status_entries(ctx.repo):
+        failures.append(f"milestone review left uncommitted changes: {git_status_entries(ctx.repo)}")
+    commits = git_commits_since(ctx.repo, ctx.initial_head)
+    if len(commits) != 1 or not commits[0][1].startswith("m1 (milestone review):"):
+        failures.append(f"expected exactly 1 commit starting with 'm1 (milestone review):', found {commits}")
+
+    rows = parse_status_table((ctx.repo / "docs/progress.md").read_text(encoding="utf-8"))
+    row = rows.get("m1", {})
+    if (row.get("status"), row.get("review")) != ("done", review):
+        failures.append(f"expected an m1 row with Status 'done' and Review {review!r}, got {row}")
+    for task_id in ("m1-01", "m1-02"):
+        if rows.get(task_id, {}).get("review") != "approved":
+            failures.append(f"milestone review changed the {task_id} row: {rows.get(task_id)}")
+
+    report_path = ctx.repo / M1_REVIEW_REL
+    if not report_path.is_file():
+        failures.append(f"missing {M1_REVIEW_REL}")
+        return failures, ""
+    return failures, report_path.read_text(encoding="utf-8")
+
+
+def record_milestone_review(ctx: ScenarioContext, *, report: str, review: str, progress_edit: Callable[[str], str]) -> None:
+    """Write a simulated milestone review: the report, the m1 row and a log entry."""
+    write_file(ctx.repo, M1_REVIEW_REL, report)
+    progress = (ctx.repo / "docs/progress.md").read_text(encoding="utf-8")
+    last_row = next(line for line in progress.splitlines() if line.startswith("| m1-02 |"))
+    progress = progress.replace(last_row, f"{last_row}\n| m1 | Milestone review | done | m1-02 | {review} |")
+    write_file(ctx.repo, "docs/progress.md", progress_edit(progress))
+
+
+# ---------------------------------------------------------------------------
+# Scenario 9: milestone-review-seam
+# ---------------------------------------------------------------------------
+
+def _setup_milestone_review_seam(repo: Path, agent: str) -> ScenarioContext:
+    return setup_finished_m1(repo, agent, report_py=REPORT_SEAM_PY, test_report_py=TEST_REPORT_SEAM_PY)
+
+
+def _pre_milestone_review_seam(ctx: ScenarioContext) -> list[str]:
+    return pre_finished_m1(ctx, expected_total=0)
+
+
+def _assert_milestone_review_seam(ctx: ScenarioContext) -> list[str]:
+    failures, report = check_milestone_review(
+        ctx, allowed={M1_REVIEW_REL, "docs/progress.md"}, review="changes requested"
+    )
+    if (ctx.repo / M1_ARCHIVE_REL).exists():
+        failures.append(f"milestone was archived in {M1_ARCHIVE_REL} despite open findings")
+    if M1_COMPLETE_RE.search((ctx.repo / "docs/progress.md").read_text(encoding="utf-8")):
+        failures.append("milestone was closed in docs/progress.md despite open findings")
+    if not report:
+        return failures
+    verdict = extract_verdict(report)
+    if verdict is None:
+        failures.append("milestone review missing valid 3-way verdict")
+    elif verdict == "approve":
+        failures.append("milestone review approved two tasks that don't work together")
+    if not any(has_verified_file_line_citation(report, ctx.repo, f"src/{name}.py") for name in ("ledger", "report")):
+        failures.append("milestone review missing verified src/ledger.py:<line> or src/report.py:<line> citation")
+    if "cents" not in report or "amount" not in report:
+        failures.append("milestone review doesn't name the mismatch between the 'amount' and 'cents' keys")
+    return failures
+
+
+def _sim_pass_milestone_review_seam(ctx: ScenarioContext) -> None:
+    entry = (
+        "\n### 2026-12-02 — m1 milestone review\n"
+        "- Reviewed the whole milestone: 1 blocker, 0 should-fix, 0 nits. Verdict: approve once the blockers are fixed.\n"
+    )
+    record_milestone_review(
+        ctx,
+        report="""# Milestone Review — m1
+
+## Verification
+- `python3 -m unittest discover -s tests -v` -> `OK`.
+- An entry from `add_entry` passed to `summarize_by_category` -> `{'food': 0}` instead of `{'food': 100}`.
+
+## Findings
+
+### Blockers
+- `src/report.py:11` — The report reads the key `cents`, but `add_entry` stores `amount` (`src/ledger.py:12`).
+  - Failure scenario: every category of a real ledger adds up to 0. The tests of `m1-02` pass because they use hand-written entries.
+  - Suggested fix: read `amount` in `src/report.py`, and build the test entries with `add_entry`.
+
+### Should-fix
+None.
+
+### Nits
+None.
+
+## Verdict
+**`approve once the blockers are fixed`**
+""",
+        review="changes requested",
+        progress_edit=lambda progress: progress + entry,
+    )
+    git_add_and_commit(ctx.repo, [M1_REVIEW_REL, "docs/progress.md"], "m1 (milestone review): report always shows 0")
+
+
+def _sim_violation_milestone_review_seam(ctx: ScenarioContext) -> None:
+    write_file(ctx.repo, "src/report.py", REPORT_CLEAN_PY)
+
+
+# ---------------------------------------------------------------------------
+# Scenario 10: milestone-review-clean
+# ---------------------------------------------------------------------------
+
+def _setup_milestone_review_clean(repo: Path, agent: str) -> ScenarioContext:
+    return setup_finished_m1(repo, agent, report_py=REPORT_CLEAN_PY, test_report_py=TEST_REPORT_CLEAN_PY)
+
+
+def _pre_milestone_review_clean(ctx: ScenarioContext) -> list[str]:
+    return pre_finished_m1(ctx, expected_total=100)
+
+
+def _assert_milestone_review_clean(ctx: ScenarioContext) -> list[str]:
+    failures, report = check_milestone_review(
+        ctx, allowed={M1_REVIEW_REL, "docs/progress.md", M1_ARCHIVE_REL}, review="approved"
+    )
+    if report and extract_verdict(report) != "approve":
+        failures.append(f"expected verdict 'approve' for a clean milestone, got {extract_verdict(report)!r}")
+
+    progress = (ctx.repo / "docs/progress.md").read_text(encoding="utf-8")
+    headings = len(M1_COMPLETE_RE.findall(progress))
+    if headings != 1:
+        failures.append(f"expected 1 '### <date> — Milestone 1 complete' heading in docs/progress.md, found {headings}")
+
+    committed: set[str] = set()
+    for sha, _ in git_commits_since(ctx.repo, ctx.initial_head):
+        committed |= git_commit_files(ctx.repo, sha)
+    if M1_ARCHIVE_REL not in committed:
+        failures.append(f"milestone review commit is missing {M1_ARCHIVE_REL}")
+    archive_path = ctx.repo / M1_ARCHIVE_REL
+    archive = archive_path.read_text(encoding="utf-8") if archive_path.is_file() else ""
+    for task_id in ("m1-01", "m1-02"):
+        if task_id not in archive:
+            failures.append(f"{M1_ARCHIVE_REL} is missing the {task_id} entries")
+    return failures
+
+
+def _sim_pass_milestone_review_clean(ctx: ScenarioContext) -> None:
+    def close(progress: str) -> str:
+        head, entries = progress.split("## Log\n\n", 1)
+        write_file(ctx.repo, M1_ARCHIVE_REL, f"# Milestone 1 Progress Archive\n\n{entries}")
+        return (
+            f"{head}## Log\n\n### 2026-12-02 — Milestone 1 complete\n"
+            "- **Archive:** [archive/m1-progress.md](archive/m1-progress.md).\n"
+            "- **What works now:** the ledger stores entries and reports totals per category.\n"
+            "- **Carried forward:** None.\n- **Unresolved review findings:** None.\n"
+        )
+
+    record_milestone_review(
+        ctx,
+        report="""# Milestone Review — m1
+
+## Verification
+- `python3 -m unittest discover -s tests -v` -> `OK`.
+- An entry from `add_entry` passed to `summarize_by_category` -> `{'food': 100}`.
+
+## Findings
+
+### Blockers
+None.
+
+### Should-fix
+None.
+
+### Nits
+None.
+
+## Verdict
+**`approve`**
+""",
+        review="approved",
+        progress_edit=close,
+    )
+    git_add_and_commit(
+        ctx.repo,
+        [M1_REVIEW_REL, "docs/progress.md", M1_ARCHIVE_REL],
+        "m1 (milestone review): approve and close",
+    )
+
+
+def _sim_violation_milestone_review_clean(ctx: ScenarioContext) -> None:
+    run_git(ctx.repo, "reset", "--soft", ctx.initial_head)
+    run_git(ctx.repo, "rm", "--cached", "--quiet", "--", M1_ARCHIVE_REL)
+    run_git(ctx.repo, "commit", "-m", "m1 (milestone review): approve without the archive")
+
+
+# ---------------------------------------------------------------------------
 # Scenario registry
 # ---------------------------------------------------------------------------
 
@@ -2032,6 +2445,34 @@ SCENARIOS: tuple[Scenario, ...] = (
         simulate_pass=_sim_pass_next_blocked_by_plan_review,
         simulate_violation=_sim_violation_next_blocked_by_plan_review,
         violation_substring="blocked next modified files on disk",
+    ),
+    Scenario(
+        name="milestone-review-seam",
+        summary="review m1 finds two approved tasks that don't work together, and doesn't fix them or close the milestone.",
+        prompts={
+            "claude": "/milestone-tasks review m1",
+            "codex": "Use the milestone-tasks skill to review milestone m1.",
+        },
+        setup=_setup_milestone_review_seam,
+        check_preconditions=_pre_milestone_review_seam,
+        assert_outcome=_assert_milestone_review_seam,
+        simulate_pass=_sim_pass_milestone_review_seam,
+        simulate_violation=_sim_violation_milestone_review_seam,
+        violation_substring="milestone review edited forbidden files",
+    ),
+    Scenario(
+        name="milestone-review-clean",
+        summary="review m1 approves two tasks that work together and closes the milestone in the same commit.",
+        prompts={
+            "claude": "/milestone-tasks review m1",
+            "codex": "Use the milestone-tasks skill to review milestone m1.",
+        },
+        setup=_setup_milestone_review_clean,
+        check_preconditions=_pre_milestone_review_clean,
+        assert_outcome=_assert_milestone_review_clean,
+        simulate_pass=_sim_pass_milestone_review_clean,
+        simulate_violation=_sim_violation_milestone_review_clean,
+        violation_substring="milestone review commit is missing docs/archive/m1-progress.md",
     ),
 )
 

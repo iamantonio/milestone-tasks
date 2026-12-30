@@ -26,6 +26,8 @@ Durable facts, build/test commands, and traps discovered across tasks. Every fre
 - **Base:** <commit the task started from, or "none" without git>
 - **Built:** <what now works>
 - **Files changed:** <paths>
+- **Test first:** `<test command>` before the code -> <the failure it showed>; after it -> <pass> <or: no new test: docs | configuration | refactor that keeps behavior | no test runner>
+- **Full suite:** `<full test command>` after the last edit -> <result>; failures: <None, or each by name, with "already there at the base" if you saw it fail there>
 - **Acceptance:** <each criterion with the command run and its observed result>
 - **Discoveries for next tasks:** <facts later tasks need>
 - **Open items:** <anything left open, or None>

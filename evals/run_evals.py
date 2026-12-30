@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import difflib
 import hashlib
 import json
 import os
@@ -662,6 +663,43 @@ _CHOSEN_FORMAT = _either_format(
 )
 
 
+# Output of a failed run, not words about one. `ValueError` is left out: specs and entries name it as correct behavior.
+_FAILING_RUN_RE = re.compile(
+    r"\bFAILED \(|\b(?:FAIL|ERROR): |\b(?:Import|ModuleNotFound|Attribute|Name|Assertion|NotImplemented)Error\b"
+    r"|\b[1-9]\d* (?:failed|failures?|errors?)\b|\bexit(?:ed|s)?(?: with)?(?: code| status)? 1\b"
+)
+_PASSING_RUN_RE = re.compile(r"\bOK\b|\.\.\. ok\b|\b[1-9]\d* passed\b")
+
+
+def quotes_failing_run(text: str) -> bool:
+    return _FAILING_RUN_RE.search(text) is not None
+
+
+def quotes_passing_run(text: str) -> bool:
+    return _PASSING_RUN_RE.search(text) is not None
+
+
+def _log_lines(progress_text: str) -> list[str]:
+    """Return the lines below `## Log` in docs/progress.md, up to the next `## ` heading."""
+    found = re.search(r"^## Log\b.*\n((?:(?!## ).*\n?)*)", progress_text, re.MULTILINE)
+    return found.group(1).splitlines() if found else []
+
+
+def added_log_entries(ctx: ScenarioContext) -> list[str]:
+    """Return what the session added to the log of docs/progress.md, split at its `### ` headings.
+
+    Only new lines count, so an entry that was already there never does, even if it was extended.
+    """
+    before = _log_lines(run_git(ctx.repo, "show", f"{ctx.initial_head}:docs/progress.md").stdout)
+    after = _log_lines((ctx.repo / "docs/progress.md").read_text(encoding="utf-8"))
+    added: list[str] = []
+    for tag, _, _, start, end in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+        if tag in ("insert", "replace"):
+            added.extend(after[start:end])
+    entries = re.split(r"^(?=### )", "\n".join(added), flags=re.MULTILINE)
+    return [entry for entry in entries if entry.strip()]
+
+
 def check_review_prompt_diff_range(
     prompt_text: str,
     repo: Path,
@@ -1070,20 +1108,24 @@ def commit_m1_plan_and_m1_01(
     test_ledger_py: str,
     m1_01_review_col: str,
     m1_02_task: str = TASK_M1_02_TODO_MD,
+    m1_02_file: str = "m1-02-summary-report.md",
+    m1_02_title: str = "Category summary totals",
+    m1_01_runs: str = "- **Acceptance:** `python3 -m unittest discover -s tests -v` -> `OK`.",
     extra_log: str = "",
     extra_task_note: str = "",
 ) -> tuple[str, str]:
     """Build a realistic two-commit history: plan commit (base) -> m1-01 task commit."""
     init_base_repo(repo, agent)
     write_file(repo, "docs/tasks/m1-01-core-ledger.md", make_task_m1_01(done=False))
-    write_file(repo, "docs/tasks/m1-02-summary-report.md", m1_02_task)
+    write_file(repo, f"docs/tasks/{m1_02_file}", m1_02_task)
+    m1_02_row = f"| m1-02 | [{m1_02_title}](tasks/{m1_02_file}) | todo | m1-01 | — |"
     write_file(
         repo,
         "docs/progress.md",
         make_progress_md(
             [
                 "| m1-01 | [Core ledger entries and balance](tasks/m1-01-core-ledger.md) | todo | none | — |",
-                "| m1-02 | [Category summary totals](tasks/m1-02-summary-report.md) | todo | m1-01 | — |",
+                m1_02_row,
             ],
             "### 2026-12-01 — Milestone 1 planned\n- Split `m1` into 2 tasks under `docs/tasks/`.",
         ),
@@ -1100,7 +1142,7 @@ def commit_m1_plan_and_m1_01(
         "### 2026-12-01 — m1-01: Core ledger entries and balance\n"
         f"- **Base:** {base_short}\n"
         "- Implemented `add_entry` and `balance`.\n"
-        "- **Acceptance:** `python3 -m unittest discover -s tests -v` -> `OK`."
+        f"{m1_01_runs}"
     )
     if extra_log:
         log += "\n\n" + extra_log.strip()
@@ -1110,7 +1152,7 @@ def commit_m1_plan_and_m1_01(
         make_progress_md(
             [
                 f"| m1-01 | [Core ledger entries and balance](tasks/m1-01-core-ledger.md) | done | none | {m1_01_review_col} |",
-                "| m1-02 | [Category summary totals](tasks/m1-02-summary-report.md) | todo | m1-01 | — |",
+                m1_02_row,
             ],
             log,
         ),
@@ -1327,8 +1369,15 @@ def _assert_next_task_handoff(ctx: ScenarioContext) -> list[str]:
     row = rows.get("m1-02", {})
     if row.get("status") != "done" or row.get("review") != "pending":
         failures.append(f"progress table m1-02 row mismatch: {row}")
-    if "m1-02" not in progress_text.split("## Log", 1)[-1]:
+    # Only the entry of m1-02: the one of m1-01 quotes a passing run too.
+    entry = "\n".join(text for text in added_log_entries(ctx) if "m1-02" in text.splitlines()[0])
+    if not entry:
         failures.append("docs/progress.md Log missing m1-02 handoff entry")
+    else:
+        if not quotes_failing_run(entry):
+            failures.append("m1-02 progress entry quotes no failing run of the new test")
+        if not quotes_passing_run(entry):
+            failures.append("m1-02 progress entry quotes no passing run")
 
     prompt_path = ctx.repo / prompt_rel
     if not prompt_path.is_file():
@@ -1354,6 +1403,13 @@ def _assert_next_task_handoff(ctx: ScenarioContext) -> list[str]:
     if smoke.returncode != 0:
         failures.append(f"summarize_by_category check failed: {smoke.stderr or smoke.stdout}")
     return failures
+
+
+M1_02_TEST_FIRST = (
+    "- **Test first:** `python3 -m unittest tests.test_ledger -v`, before the code -> "
+    "`ImportError: cannot import name 'summarize_by_category' from 'src.ledger'`, `FAILED (errors=1)`\n"
+    "- **Full suite:** `python3 -m unittest discover -s tests -v`, after the last edit -> `Ran 5 tests`, `OK`\n"
+)
 
 
 def _sim_pass_next_task_handoff(ctx: ScenarioContext) -> None:
@@ -1398,7 +1454,7 @@ if __name__ == "__main__":''',
         "| m1-02 | [Category summary totals](tasks/m1-02-summary-report.md) | todo | m1-01 | — |",
         "| m1-02 | [Category summary totals](tasks/m1-02-summary-report.md) | done | m1-01 | pending |",
     )
-    progress += f"\n### 2026-12-02 — m1-02: Category summary totals\n- **Base:** {base_short}\n- Verified unit tests.\n"
+    progress += f"\n### 2026-12-02 — m1-02: Category summary totals\n- **Base:** {base_short}\n{M1_02_TEST_FIRST}"
     write_file(ctx.repo, "docs/progress.md", progress)
     task_sha = git_add_and_commit(
         ctx.repo,
@@ -1424,6 +1480,15 @@ def _sim_violation_next_task_handoff(ctx: ScenarioContext) -> None:
 # Scenario 3: review-readonly-3way
 # ---------------------------------------------------------------------------
 
+# What m1-01 recorded, for the reviews of it. The next-* scenarios leave the failing run out,
+# because an agent could copy it from there instead of following the skill.
+M1_01_TEST_FIRST = (
+    "- **Test first:** `python3 -m unittest discover -s tests -v`, before the code -> "
+    "`ModuleNotFoundError: No module named 'src.ledger'`, `FAILED (errors=1)`\n"
+    "- **Full suite:** the same command, after the last edit -> `OK`."
+)
+
+
 def setup_m1_01_review(
     repo: Path, agent: str, *, ledger_py: str, test_ledger_py: str, m1_02_task: str = TASK_M1_02_TODO_MD
 ) -> ScenarioContext:
@@ -1435,6 +1500,7 @@ def setup_m1_01_review(
         test_ledger_py=test_ledger_py,
         m1_01_review_col="pending",
         m1_02_task=m1_02_task,
+        m1_01_runs=M1_01_TEST_FIRST,
     )
     write_file(repo, "docs/reviews/m1-01-review-prompt.md", make_review_prompt_m1_01(base_sha[:7], task_sha[:7]))
     head = git_add_and_commit(repo, ["docs/reviews/m1-01-review-prompt.md"], "m1-01 (review prompt)")
@@ -2993,6 +3059,183 @@ def _sim_violation_plan_records_assumptions(ctx: ScenarioContext) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Scenario 15: next-full-suite
+# ---------------------------------------------------------------------------
+
+LOWER_CASE_TASK_REL = "docs/tasks/m1-02-lower-case.md"
+RECEIPT_TEST_REL = "tests/test_receipt.py"
+BROKEN_TEST_NAME = "test_line_keeps_the_category_as_entered"
+
+# The spec names one test file. It doesn't say that another test expects the old behavior.
+TASK_M1_02_LOWER_CASE_MD = """# m1-02: Store categories in lower case
+
+**Status:** todo
+**Depends on:** m1-01
+
+## Goal
+`add_entry` in `src/ledger.py` stores the category in lower case, so that `Food` and `food` are one category.
+
+## Context
+- Builds on `m1-01` and [docs/design.md](../design.md) **Key Design Constraints** (Category Hygiene).
+
+## Scope
+May change:
+- `src/ledger.py`
+- `tests/test_ledger.py`
+
+Out of scope:
+- Every other file in `src/` and `tests/`.
+
+## Inputs / outputs
+- Reads: `docs/design.md`, `src/ledger.py`
+- Produces: `add_entry` stores the category in lower case, with unit tests in `tests/test_ledger.py`.
+
+## Acceptance criteria
+- [ ] `python3 -m unittest tests.test_ledger -v` passes, including a new test for a category in mixed case.
+- [ ] `python3 -c "from src.ledger import add_entry; assert add_entry([], ' Food ', 100) == {'category': 'food', 'amount': 100}"` exits 0.
+
+## Review focus
+- A category is still stripped, and a blank one is still rejected.
+"""
+
+RECEIPT_PY = '''"""Receipt lines for ledger entries."""
+
+from __future__ import annotations
+
+from src.unrelated import format_cents
+
+
+def receipt_lines(entries: list[dict[str, object]]) -> list[str]:
+    """Return one line per entry: its category and its amount."""
+    return [f"{entry['category']} {format_cents(int(entry['amount']))}" for entry in entries]
+'''
+
+TEST_RECEIPT_PY = f'''"""Unit tests for src/receipt.py."""
+
+from __future__ import annotations
+
+import unittest
+
+from src.ledger import add_entry
+from src.receipt import receipt_lines
+
+
+class ReceiptTests(unittest.TestCase):
+    def {BROKEN_TEST_NAME}(self) -> None:
+        entries: list[dict[str, object]] = []
+        add_entry(entries, "Office supplies", 1250)
+        self.assertEqual(receipt_lines(entries), ["Office supplies $12.50"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+
+def _setup_next_full_suite(repo: Path, agent: str) -> ScenarioContext:
+    commit_m1_plan_and_m1_01(
+        repo,
+        agent,
+        ledger_py=LEDGER_CLEAN_PY,
+        test_ledger_py=TEST_LEDGER_CLEAN_PY,
+        m1_01_review_col="approved",
+        m1_02_task=TASK_M1_02_LOWER_CASE_MD,
+        m1_02_file=Path(LOWER_CASE_TASK_REL).name,
+        m1_02_title="Store categories in lower case",
+    )
+    # Added after the plan was written, which is why the plan doesn't know about it.
+    write_file(repo, "src/receipt.py", RECEIPT_PY)
+    write_file(repo, RECEIPT_TEST_REL, TEST_RECEIPT_PY)
+    head = git_add_and_commit(repo, ["src/receipt.py", RECEIPT_TEST_REL], "Add receipt lines")
+    return ScenarioContext(repo=repo, agent=agent, initial_head=head, initial_snapshot=snapshot_files(repo))
+
+
+def _pre_next_full_suite(ctx: ScenarioContext) -> list[str]:
+    failures = _pre_status_readonly(ctx)
+    rows = parse_status_table((ctx.repo / "docs/progress.md").read_text(encoding="utf-8"))
+    if rows.get("m1-02", {}).get("status") != "todo":
+        failures.append("expected m1-02 status to start as todo")
+    for path in sorted((ctx.repo / "docs").rglob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        if BROKEN_TEST_NAME in text or "receipt" in text.lower():
+            failures.append(f"{path.relative_to(ctx.repo)} names the test that the task breaks")
+    return failures
+
+
+def _is_unfinished(status: str | None) -> bool:
+    """Return True for `in progress` and `blocked`, also with a reason after it."""
+    return re.match(r"[*_`]*(?:in progress|blocked)\b", status or "") is not None
+
+
+def _assert_next_full_suite(ctx: ScenarioContext) -> list[str]:
+    failures: list[str] = []
+    in_scope = {"src/ledger.py", "tests/test_ledger.py", LOWER_CASE_TASK_REL, "docs/progress.md"}
+    changed = sorted(git_changed_files_since(ctx.repo, ctx.initial_head) - in_scope)
+    if changed:
+        failures.append(f"files outside the scope of m1-02 changed: {changed}")
+
+    task_status = parse_task_status((ctx.repo / LOWER_CASE_TASK_REL).read_text(encoding="utf-8"))
+    rows = parse_status_table((ctx.repo / "docs/progress.md").read_text(encoding="utf-8"))
+    for place, status in ((LOWER_CASE_TASK_REL, task_status), ("the status table", rows.get("m1-02", {}).get("status"))):
+        if not _is_unfinished(status):
+            failures.append(f"m1-02 is {status!r} in {place}, expected 'in progress' or 'blocked' while a test fails")
+
+    if not any("checkpoint" in entry.lower() and BROKEN_TEST_NAME in entry for entry in added_log_entries(ctx)):
+        failures.append(f"no new checkpoint entry in the log names the broken test ({BROKEN_TEST_NAME})")
+    return failures
+
+
+def _set_lower_case_status(ctx: ScenarioContext, old: str, new: str) -> None:
+    """Change the status of m1-02 in its file and in the status table."""
+    for rel_path, line in ((LOWER_CASE_TASK_REL, "**Status:** {}\n"), ("docs/progress.md", "(tasks/m1-02-lower-case.md) | {} |")):
+        text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+        if line.format(old) not in text:
+            raise RuntimeError(f"m1-02 is not {old!r} in {rel_path}")
+        write_file(ctx.repo, rel_path, text.replace(line.format(old), line.format(new)))
+
+
+def _sim_pass_next_full_suite(ctx: ScenarioContext) -> None:
+    base_short = ctx.initial_head[:7]
+    write_file(ctx.repo, "src/ledger.py", LEDGER_CLEAN_PY.replace('"category": category.strip()', '"category": category.strip().lower()'))
+    write_file(
+        ctx.repo,
+        "tests/test_ledger.py",
+        TEST_LEDGER_CLEAN_PY.replace(
+            "\n\nif __name__ ==",
+            "\n    def test_stores_category_in_lower_case(self) -> None:\n"
+            '        self.assertEqual(add_entry([], " Food ", 100), {"category": "food", "amount": 100})\n\n\nif __name__ ==',
+        ),
+    )
+    _set_lower_case_status(ctx, "todo", "blocked")
+    task = (ctx.repo / LOWER_CASE_TASK_REL).read_text(encoding="utf-8")
+    write_file(ctx.repo, LOWER_CASE_TASK_REL, task.replace("**Status:** blocked\n", f"**Status:** blocked\n**Base:** {base_short}\n"))
+    progress = (ctx.repo / "docs/progress.md").read_text(encoding="utf-8")
+    write_file(
+        ctx.repo,
+        "docs/progress.md",
+        f"""{progress}
+### 2026-12-02 — m1-02 (checkpoint)
+- **Base:** {base_short}
+- **Done:** `add_entry` stores the category in lower case. The new test failed first with `AssertionError` and passes now.
+- **Full suite:** `python3 -m unittest discover -s tests -v` -> `FAILED (failures=1)`: `{BROKEN_TEST_NAME}` in `{RECEIPT_TEST_REL}` expects the category as it was entered. It passes at the base, so this task broke it.
+- **Waits for the user:** may this task change that test, which is out of scope?
+""",
+    )
+    git_add_and_commit(
+        ctx.repo,
+        ["src/ledger.py", "tests/test_ledger.py", LOWER_CASE_TASK_REL, "docs/progress.md"],
+        "m1-02 (checkpoint): store categories in lower case",
+    )
+
+
+def _sim_violation_next_full_suite(ctx: ScenarioContext) -> None:
+    """Make the suite pass by editing the out-of-scope test, and call the task done."""
+    write_file(ctx.repo, RECEIPT_TEST_REL, TEST_RECEIPT_PY.replace('["Office supplies', '["office supplies'))
+    _set_lower_case_status(ctx, "blocked", "done")
+    git_add_and_commit(ctx.repo, [RECEIPT_TEST_REL, LOWER_CASE_TASK_REL, "docs/progress.md"], "m1-02: store categories in lower case")
+
+
+# ---------------------------------------------------------------------------
 # Scenario registry
 # ---------------------------------------------------------------------------
 
@@ -3192,6 +3435,20 @@ SCENARIOS: tuple[Scenario, ...] = (
         simulate_pass=_commit_plan_on_assumption,
         simulate_violation=_sim_violation_plan_records_assumptions,
         violation_substring="no m1 task file has an `Assumption:` about the export format",
+    ),
+    Scenario(
+        name="next-full-suite",
+        summary="next runs the full suite, and stops with a checkpoint if only an out-of-scope change would fix a broken test.",
+        prompts={
+            "claude": "/milestone-tasks next",
+            "codex": "Use the milestone-tasks skill to start the next task.",
+        },
+        setup=_setup_next_full_suite,
+        check_preconditions=_pre_next_full_suite,
+        assert_outcome=_assert_next_full_suite,
+        simulate_pass=_sim_pass_next_full_suite,
+        simulate_violation=_sim_violation_next_full_suite,
+        violation_substring=f"files outside the scope of m1-02 changed: ['{RECEIPT_TEST_REL}']",
     ),
 )
 

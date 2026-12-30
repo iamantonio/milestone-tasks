@@ -1,7 +1,10 @@
 # Mode 1: plan a milestone (`/milestone-tasks plan <milestone>`)
 
-1. Read the design doc and `docs/progress.md` if they exist.
-2. Split the milestone into tasks a single session can finish and a reviewer can check in one sitting. Usually 4–10. Order them by dependency.
+1. Read the design doc and `docs/progress.md` if they exist (and inspect relevant files on disk in an existing repo so task scopes, paths, and verification commands match the real codebase).
+2. Split the milestone into dependency-ordered tasks that a single session can finish and a reviewer can check in one sitting:
+   - **1–3 tasks** for focused milestones (small features, bug-fix batches, targeted refactors).
+   - **4–10 tasks** for larger milestones.
+   - Size by real scope, not a task-count quota: never pad a small change with artificial tasks, and never pack multi-session work into 1–3 oversized tasks — if a task cannot be implemented, verified, and reviewed cleanly in one sitting, split it.
 3. Write one task file per task using [assets/task-template.md](../assets/task-template.md) (with sections: `Goal`, `Context`, `Scope`, `Inputs / outputs`, `Acceptance criteria`, `Review focus`).
 4. Create or update `docs/progress.md` (using [assets/progress-template.md](../assets/progress-template.md) if new): add the milestone's tasks to the status table, plus a dated entry saying the plan was written.
 5. If the project isn't a git repo, suggest `git init` once. One commit per task makes review a diff.

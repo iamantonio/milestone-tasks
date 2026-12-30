@@ -150,3 +150,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - **Should-fix 5 (`m4-03`, D3):** the milestone summary has a fixed heading, `### <date> — Milestone <N> complete`, and older closed milestones are still recognized.
   - **Nits:** 1 and 4 in `m4-01`, 2 and 3 in `m4-03`, 5 in `m4-05`, 6 in `m4-06`. For nit 1, `m4-01` has the evals check the agent's final reply, which makes the suggested `Scenario` field unnecessary.
 - **Not confirmed by the user:** the new choices in D3, D4 and D5 are planning defaults, like the rest. These edits haven't had an independent review.
+
+### 2026-12-30 — m4 plan review (second)
+- Reviewed the revised `m4` plan at `5b0a245`: 0 blockers, 3 should-fix (`m4-01`, `m4-03`, `m4-06`), 5 nits. All findings of the first review are resolved. Verdict: changes requested ([full review](reviews/m4-plan-review.md)).

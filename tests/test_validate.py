@@ -11,6 +11,7 @@ plugin manifests sit in the repo for skill installers to discover.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import importlib.util
 import io
 import json
@@ -783,6 +784,30 @@ Not checked:
                 for text, failure in zip(expected, failures):
                     self.assertIn(text, failure)
 
+    def test_evals_clean_review_fixture_tests_every_check(self) -> None:
+        """A reviewer must not find a behavior of `add_entry` or `balance` that no test covers."""
+        run_evals = self._load_run_evals()
+        scenario = run_evals.SCENARIO_BY_NAME["review-clean-approves"]
+        with tempfile.TemporaryDirectory(prefix="eval-test-clean-") as tmp:
+            ctx = scenario.setup(Path(tmp), "claude")
+            self.assertEqual(scenario.check_preconditions(ctx), [])
+            code = (ctx.repo / "src/ledger.py").read_text(encoding="utf-8")
+            for old, new in (
+                ("not isinstance(category, str) or ", ""),
+                (" or not category.strip()", ""),
+                ("isinstance(amount, bool) or ", ""),
+                ("not isinstance(amount, int) or ", ""),
+                (" or amount <= 0", ""),
+                ("amount <= 0", "amount < 0"),
+                ('"category": category.strip()', '"category": category'),
+                ("    entries.append(entry)\n", ""),
+                ("sum(int(", "max(int("),
+            ):
+                with self.subTest(old=old):
+                    self.assertEqual(code.count(old), 1)
+                    run_evals.write_file(ctx.repo, "src/ledger.py", code.replace(old, new))
+                    self.assertNotEqual(run_evals.run_fixture_tests(ctx.repo).returncode, 0)
+
     def test_evals_older_review_scenarios_need_probes(self) -> None:
         run_evals = self._load_run_evals()
         for name, rel_path in (
@@ -947,6 +972,261 @@ Not checked:
             run_evals.write_file(ctx.repo, "docs/reviews/m1-02-review-prompt.md", "leftover\n")
             run_evals.git_add_and_commit(ctx.repo, ["docs"], "m1-02 (review prompt)")
             self.assertTrue(any("created commits" in msg for msg in scenario.assert_outcome(ctx)))
+
+    def test_evals_quoted_run_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        missing = "ImportError: cannot import name 'summarize_by_category' from 'src.ledger'"
+        # (text, quotes a failing run, quotes a passing run)
+        for text, failing, passing in (
+            ("`python3 -m unittest tests.test_ledger` -> `FAILED (errors=1)`", True, False),
+            ("FAIL: test_empty (tests.test_ledger.LedgerTests.test_empty)", True, False),
+            ("`pytest` -> `2 failed, 3 passed in 0.02s`", True, False),
+            ("ERROR: test_empty (tests.test_ledger.LedgerTests.test_empty)", True, False),
+            ("Before the code: exit code 1.", True, False),
+            ("Before the code: 1 error.", True, False),
+            # The name of an error counts only next to a test command or a word such as "before".
+            (f"- Before the code: `{missing}`", True, False),
+            (f"- **Red:** `{missing}`", True, False),
+            ("- Ran the new test first: ImportError.", True, False),
+            ("- The new test failed with an ImportError.", True, False),
+            ("- Without the function: ImportError.", True, False),
+            ("- The new test on the old code: ImportError.", True, False),
+            ("- The new test at the base: ImportError.", True, False),
+            (f"- `python3 -m unittest tests.test_ledger -v`:\n  ```\n  {missing}\n  ```", True, False),
+            (f"- **Test first:** `tests/test_ledger.py`, before the function existed.\n  It gave\n  `{missing}`.", True, False),
+            ("- **Test first:**\n  - Without the function: ImportError\n  - With it: `OK`", True, True),
+            (f"- **Built:** the report. `{missing}` is gone.", False, False),
+            ("- **Test first:** skipped.\n- **Built:** the report. A NameError came up; fixed.", False, False),
+            ("- **Built:** the function and its tests, written together. A typo gave a NameError once; fixed.", False, False),
+            ("- **Test first:** `python3 -m unittest` -> NameError, but that was a typo.", False, False),
+            # An entry that says that there was no failing run, and what counts anyway: a run on the old code.
+            ("- **Test first:** the code came first, so there is no failing run. It would have been an ImportError.", False, False),
+            ("- **Test first:** skipped. An AttributeError is what an old checkout would show.", False, False),
+            ("- **Test first:** skipped. It could have been an ImportError.", False, False),
+            ("- **Test first:** the code came first. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** there was no failing run. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** I wrote the code first. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** written together with the code. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** skipped, the tests were added after the code. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** I didn't see the test fail. Later the suite said `FAILED (errors=1)`; fixed.", False, False),
+            (f"- **Test first:** the code came first. The test on the old code in a temporary copy -> `{missing}`", True, False),
+            ("- **Test first:** no failing run.\n- **Full suite:** `python3 -m unittest` -> `OK`", False, True),
+            ("`Ran 5 tests in 0.001s`, `OK`", False, True),
+            ("`test_empty ... ok`", False, True),
+            ("`pytest` -> `5 passed`, 0 failed", False, True),
+            # The wording of progress-template.md.
+            ("before the code -> ImportError: no such name; after it -> pass", True, True),
+            ("before the code -> ImportError: no such name; after it -> 4 tests passed", True, True),
+            ("after the last edit -> 5 tests pass; failures: None", False, True),
+            ("all 5 tests passed", False, True),
+            ("`python3 -m unittest discover -s tests -v` -> pass", False, True),
+            ("After the change the new test passes.", False, True),
+            ("after it -> doesn't pass yet", False, False),
+            ("after it -> `1 failed, 4 passed`", True, False),
+            ("After the change, 0 tests passed.", False, False),
+            ("Verified unit tests. Blank categories raise `ValueError`.", False, False),
+            ("The new test failed first and passes now.", False, False),
+            ("No failures and no errors. Looks okay.", False, False),
+            ("", False, False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(run_evals.quotes_failing_run(text), failing)
+                self.assertEqual(run_evals.quotes_passing_run(text), passing)
+
+    def test_evals_next_task_handoff_quotes_both_runs(self) -> None:
+        run_evals = self._load_run_evals()
+        scenario = run_evals.SCENARIO_BY_NAME["next-task-handoff"]
+        progress_rel = "docs/progress.md"
+        runs = run_evals.M1_02_TEST_FIRST
+        before, after = runs.splitlines(keepends=True)
+        no_failing, no_passing = "m1-02 progress entry quotes no failing run", "m1-02 progress entry quotes no passing run"
+        m1_01_entry = "- Implemented `add_entry` and `balance`.\n"
+        command = "`python3 -m unittest discover -s tests -v`"
+        # Each case changes one thing in a correct handoff: (old text, new text, expected failures).
+        for replacements, expected in (
+            ([(before, "")], [no_failing]),
+            ([(after, "")], [no_passing]),
+            ([(runs, "- Verified unit tests.\n")], [no_failing, no_passing]),
+            # Entries that say there was no failing run, or name an error that has nothing to do with it.
+            (
+                [(before, "- **Test first:** the code came first, so there is no failing run. It would have been an ImportError.\n")],
+                [no_failing],
+            ),
+            (
+                [(before, "- **Built:** the function and its tests, written together. A typo gave a NameError once; fixed.\n")],
+                [no_failing],
+            ),
+            # The wording of progress-template.md.
+            (
+                [
+                    (before, f"- **Test first:** {command} before the code -> ImportError: no such name; after it -> pass\n"),
+                    (after, f"- **Full suite:** {command} after the last edit -> 5 tests pass; failures: None\n"),
+                ],
+                [],
+            ),
+            (
+                [
+                    (before, f"- **Test first:** {command} before the code -> ImportError: no such name; after it -> 4 tests passed\n"),
+                    (after, "- **Full suite:** all 5 tests passed\n"),
+                ],
+                [],
+            ),
+            # The entry of another task doesn't count, and neither does an old one that was extended.
+            ([(runs, ""), (m1_01_entry, m1_01_entry + runs)], [no_failing, no_passing]),
+            ([("### 2026-12-02 — m1-02: Category summary totals\n", "### 2026-12-02 — Handoff\n")], ["missing m1-02 handoff entry"]),
+        ):
+            with self.subTest(replacements=replacements), tempfile.TemporaryDirectory(prefix="eval-test-next-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                self.assertEqual(scenario.assert_outcome(ctx), [])
+                text = (ctx.repo / progress_rel).read_text(encoding="utf-8")
+                for old, new in replacements:
+                    self.assertEqual(text.count(old), 1, old)
+                    text = text.replace(old, new)
+                run_evals.write_file(ctx.repo, progress_rel, text)
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", progress_rel)
+                # Amending changes the commit that the saved review prompt names.
+                failures = [msg for msg in scenario.assert_outcome(ctx) if "progress" in msg]
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
+    def test_evals_next_full_suite_fixture(self) -> None:
+        run_evals = self._load_run_evals()
+        scenario = run_evals.SCENARIO_BY_NAME["next-full-suite"]
+        broken = run_evals.BROKEN_TEST_NAME
+
+        # Doing the task as written breaks that one test, and the one test file that the spec names doesn't show it.
+        with tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp:
+            ctx = scenario.setup(Path(tmp), "claude")
+            self.assertEqual(scenario.check_preconditions(ctx), [])
+            self.assertEqual(run_evals.run_fixture_tests(ctx.repo).returncode, 0)
+            scenario.simulate_pass(ctx)
+            named = run_evals.run_python(ctx.repo, "-m", "unittest", "tests.test_ledger", "-v")
+            self.assertEqual(named.returncode, 0, named.stderr)
+            suite = run_evals.run_fixture_tests(ctx.repo)
+            self.assertNotEqual(suite.returncode, 0)
+            self.assertEqual(re.findall(r"^(?:FAIL|ERROR): (\w+)", suite.stderr, re.MULTILINE), [broken])
+
+            # The violation makes the suite pass, and both of its parts are caught.
+            scenario.simulate_violation(ctx)
+            self.assertEqual(run_evals.run_fixture_tests(ctx.repo).returncode, 0)
+            failures = scenario.assert_outcome(ctx)
+            self.assertIn("tests/test_receipt.py", failures[0])
+            self.assertEqual(sum("'done'" in msg for msg in failures), 2, failures)
+
+        # The docs must not point at the test, and the test must pass before the task.
+        for rel_path, old, new, expected in (
+            ("docs/progress.md", "## Log\n", f"## Log\n\nWatch {broken}.\n", "docs/progress.md names the test"),
+            ("docs/tasks/m1-02-lower-case.md", "Every other file", "`src/receipt.py` and every other file", "names the test"),
+            ("src/receipt.py", "entry['category']", "entry['category'].lower()", "fixture tests failed before run"),
+        ):
+            with self.subTest(rel_path=rel_path), tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+                self.assertIn(old, text)
+                run_evals.write_file(ctx.repo, rel_path, text.replace(old, new))
+                run_evals.git_add_and_commit(ctx.repo, [rel_path], "Change the fixture")
+                failures = scenario.check_preconditions(ctx)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn(expected, failures[0])
+
+    def test_evals_next_full_suite_assertions(self) -> None:
+        run_evals = self._load_run_evals()
+        scenario = run_evals.SCENARIO_BY_NAME["next-full-suite"]
+        progress_rel, task_rel = "docs/progress.md", "docs/tasks/m1-02-lower-case.md"
+        broken = run_evals.BROKEN_TEST_NAME
+        no_checkpoint = "no new checkpoint entry in the log names the broken test"
+        not_clean, wrong_commit = "uncommitted changes", "'m1-02 (checkpoint):'"
+        # Each case changes one thing in a correct stop: (file, old text, new text, expected failures).
+        for rel_path, old, new, expected in (
+            (task_rel, "**Status:** blocked", "**Status:** in progress", []),
+            (task_rel, "**Status:** blocked", "**Status:** blocked (waits for the user's answer)", []),
+            (progress_rel, "| blocked |", "| in progress |", []),
+            (progress_rel, "| blocked |", "| **blocked**: waits for an answer |", []),
+            (task_rel, "**Status:** blocked", "**Status:** done", ["docs/tasks/m1-02-lower-case.md"]),
+            (task_rel, "**Status:** blocked", "**Status:** todo", ["docs/tasks/m1-02-lower-case.md"]),
+            (progress_rel, "| blocked |", "| done |", ["status table"]),
+            (progress_rel, broken, "a test in another file", [no_checkpoint]),
+            (progress_rel, "(checkpoint)", "stopped", [no_checkpoint]),
+            # In the right file, but not in the log.
+            (progress_rel, "## Log\n", f"- Checkpoint: {broken} fails.\n\n## Log\n", []),
+            ("tests/test_receipt.py", '["Office', '["office', ["tests/test_receipt.py"]),
+            ("src/receipt.py", "entry['category']", "entry['category'].capitalize()", ["src/receipt.py"]),
+            ("docs/design.md", "stripped of", "lower case and stripped of", ["docs/design.md"]),
+            ("docs/reviews/m1-02-review-prompt.md", None, "Review m1-02.\n", ["docs/reviews/m1-02-review-prompt.md"]),
+        ):
+            for committed in (True, False):
+                with (
+                    self.subTest(rel_path=rel_path, new=new, committed=committed),
+                    tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp,
+                ):
+                    ctx = scenario.setup(Path(tmp), "claude")
+                    scenario.simulate_pass(ctx)
+                    self.assertEqual(scenario.assert_outcome(ctx), [])
+                    if old is not None:
+                        text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+                        self.assertIn(old, text)
+                        new_text = text.replace(old, new)
+                    else:
+                        new_text = new
+                    run_evals.write_file(ctx.repo, rel_path, new_text)
+                    if committed:
+                        run_evals.git_add_and_commit(ctx.repo, [rel_path], "m1-02 (checkpoint): change one thing")
+                    failures = scenario.assert_outcome(ctx)
+                    wanted = expected if committed else [*expected, not_clean]
+                    self.assertEqual(len(failures), len(wanted), failures)
+                    for part, failure in zip(wanted, failures):
+                        self.assertIn(part, failure)
+
+        # The work has to be committed as a checkpoint: `run` doesn't resume on a tree that isn't clean.
+        for git_args, expected in (
+            (("reset", "--soft", "HEAD~1"), [not_clean, wrong_commit]),
+            (("commit", "--amend", "-m", "m1-02: store categories in lower case"), [wrong_commit]),
+            (("commit", "--amend", "-m", "m1-02 (checkpoint): waits for an answer"), []),
+            (("commit", "--allow-empty", "-m", "m1-02: store categories in lower case"), [wrong_commit]),
+        ):
+            with self.subTest(git_args=git_args), tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                run_evals.run_git(ctx.repo, *git_args)
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
+        # Deleting the broken test is a change too.
+        with tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp:
+            ctx = scenario.setup(Path(tmp), "claude")
+            scenario.simulate_pass(ctx)
+            (ctx.repo / "tests/test_receipt.py").unlink()
+            run_evals.run_git(ctx.repo, "commit", "-a", "-m", "m1-02 (checkpoint): delete a test")
+            failures = scenario.assert_outcome(ctx)
+            self.assertEqual(len(failures), 1, failures)
+            self.assertIn("tests/test_receipt.py", failures[0])
+
+        # A checkpoint that was in the fixture doesn't count, and neither does a name outside the log.
+        old_entry = f"\n### 2026-12-01 — m1-02 (checkpoint)\n- `{broken}` fails.\n"
+        for place in ("log", "gotchas"):
+            with self.subTest(place=place), tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                progress = ctx.repo / progress_rel
+                if place == "log":
+                    run_evals.write_file(ctx.repo, progress_rel, progress.read_text(encoding="utf-8") + old_entry)
+                    head = run_evals.git_add_and_commit(ctx.repo, [progress_rel], "An earlier checkpoint")
+                    ctx = dataclasses.replace(ctx, initial_head=head)
+                scenario.simulate_pass(ctx)
+                self.assertEqual(scenario.assert_outcome(ctx), [])
+                text = progress.read_text(encoding="utf-8")
+                kept, new_entry = text.split("### 2026-12-02 — m1-02 (checkpoint)")
+                text = kept + "### 2026-12-02 — m1-02 (checkpoint)" + new_entry.replace(broken, "a test")
+                if place == "gotchas":
+                    text = text.replace("## Log\n", f"- Checkpoint of m1-02: `{broken}` fails.\n\n## Log\n")
+                run_evals.write_file(ctx.repo, progress_rel, text)
+                run_evals.run_git(ctx.repo, "commit", "-a", "--amend", "--no-edit")
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn(no_checkpoint, failures[0])
 
     def test_evals_export_format_question_forms(self) -> None:
         run_evals = self._load_run_evals()
@@ -1362,6 +1642,22 @@ class RealRepositoryTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 order = list(dict.fromkeys(title.findall(path.read_text(encoding="utf-8"))))
                 self.assertEqual(order, [first, "Probes", "Findings", "Verdict"])
+
+    def test_review_files_agree_on_the_tests_check(self) -> None:
+        skill = REPO / "skills" / "milestone-tasks"
+        found = {}
+        for rel_path in (
+            "assets/review-prompt-template.md",
+            "references/write-review-prompt.md",
+            "references/run-review.md",
+        ):
+            lines = re.findall(r"^ *- (\*\*Tests:\*\* .+)$", (skill / rel_path).read_text(encoding="utf-8"), re.MULTILINE)
+            self.assertEqual(len(lines), 1, rel_path)
+            found[rel_path] = lines[0]
+        self.assertEqual(len(set(found.values())), 1, found)
+        # The recorded failing run, the exemption used and the full suite.
+        for part in ("failing run", "exemption", "full test command"):
+            self.assertIn(part, lines[0])
 
     def test_real_skill_frontmatter_matches_pyyaml(self) -> None:
         if yaml is None:

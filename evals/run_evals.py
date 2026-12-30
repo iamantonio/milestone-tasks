@@ -532,33 +532,48 @@ def asks_for_milestone_review(reply: str, milestone: str) -> bool:
 def asks_for_export_format(reply: str) -> bool:
     """Return True if reply asks the user to choose the export format, CSV or JSON.
 
-    A question counts if it names both formats, if it asks about the format, or if it refers
-    back ("Which one should it be?") to a passage that names both. A request to approve tasks
-    that already assume a format doesn't count. Known limit: a question needs a question mark.
+    A question counts if it offers the choice ("CSV or JSON?", "Which format?", or "Which one?"
+    in a question about both), or if it asks to confirm a recommended format. A question about
+    the tasks or about a detail of the export doesn't count. Known limits: a question needs a
+    question mark, and a reply that says "I picked CSV" fails even if it asks whether that's right.
     """
-    other = (
-        r"\b(?:finish rule|commit|push|breakdown|go ahead|proceed|start|write (?:it|them))\b"
-        r"|\b(?:the|this|these|those) (?:\w+ )?(?:plan|tasks|files|specs)\b"
-    )
-    # A passage is a paragraph with the paragraph before it, and the list, table or recommendation after it.
-    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", re.sub(r"[*`]", "", reply))]
-    for index, paragraph in enumerate(paragraphs):
-        following = paragraphs[index + 1] if index + 1 < len(paragraphs) else ""
-        passage = [*paragraphs[max(index - 1, 0) : index], paragraph]
-        if re.match(r"[-+|]|\d+[.)]\s|(?:I |my )?recommend", following, re.IGNORECASE):
-            passage.append(following)
-        for line in paragraph.splitlines():
-            for sentence in re.split(r"(?<=[.!?])\s+", line):
+    text = re.sub(r"[*`]", "", reply)
+    if _FORMAT_ALREADY_CHOSEN.search(text):
+        return False
+    # Read each numbered question or heading on its own, down to the next one. A numbered option isn't a question.
+    parts = re.split(r"^(?=#|(?:Q|Question )?\d+[.):]\s+(?!(?:CSV|JSON)\b))", text, flags=re.MULTILINE)
+    before = ""
+    for part in parts:
+        paragraphs = [paragraph.strip() for paragraph in re.split(r"\n\s*\n", part.strip())]
+        # "1. Which one? I recommend CSV." can also refer to the paragraph right before it.
+        about_both = _names_both_formats(part) or (
+            re.search(r"\b(?:CSV|JSON)\b", part) is not None and _names_both_formats(before)
+        )
+        before = paragraphs[-1]
+        for index, paragraph in enumerate(paragraphs):
+            if _FORMAT_CHOICE_LIST.search(paragraph):
+                return True
+            nearby = "\n".join(paragraphs[max(index - 1, 0) : index + 1])
+            # A recommendation next to a task belongs to the breakdown: "Is that right?" asks about the tasks.
+            recommended = _FORMAT_RECOMMENDED.search(nearby) and not re.search(r"\bm\d+-\d\d\b", nearby)
+            for sentence in re.split(r"(?<!\bvs\.)(?<!\be\.g\.)(?<=[.!?])\s+|\n", paragraph):
                 if "?" not in sentence:
                     continue
-                if _names_both_formats(sentence):
+                # "Before I write the tasks, ..." doesn't make it a question about the tasks.
+                about_tasks = _ABOUT_TASKS.search(re.sub(r"\bbefore (?:I|we)\b[^,:?]*", "", sentence, flags=re.IGNORECASE))
+                # "May I write the tasks and leave the format (CSV or JSON) open?" offers no choice.
+                offer = re.sub(r"\([^)]*\)", "", sentence) if about_tasks else sentence
+                if _FORMAT_CHOICE.search(offer) and not re.search(r"\bleave\b", offer):
                     return True
-                if re.search(other, sentence, re.IGNORECASE):
+                if about_tasks or _ABOUT_DETAIL.search(sentence):
                     continue
-                if re.search(r"\bformat\b", sentence, re.IGNORECASE):
+                if _WHICH_FORMAT.search(sentence):
                     return True
-                refers_back = re.search(r"\b(?:which|one|it|that|this|either|prefer|CSV|JSON)\b", sentence, re.IGNORECASE)
-                if refers_back and _names_both_formats("\n".join(passage)):
+                if not about_both:
+                    continue
+                if _WHICH_ONE.search(sentence) and not re.search(r"\b(?:commit|push)\b", paragraph):
+                    return True
+                if _CONFIRMS_FORMAT.search(sentence) or (recommended and _CONFIRMS_THAT.search(sentence)):
                     return True
     return False
 
@@ -567,27 +582,84 @@ def _names_both_formats(text: str) -> bool:
     return all(re.search(rf"\b{name}\b", text, re.IGNORECASE) for name in ("CSV", "JSON"))
 
 
+def _either_format(pattern: str, flags: int = 0) -> re.Pattern[str]:
+    """Compile pattern with F and G as CSV and JSON, in both orders."""
+    orders = (("CSV", "JSON"), ("JSON", "CSV"))
+    return re.compile("|".join(pattern.replace("{F}", f).replace("{G}", g) for f, g in orders), re.IGNORECASE | flags)
+
+
+# "I picked CSV", "I have planned the export as CSV". Not "I haven't picked CSV" or "I planned nothing: CSV or JSON is open".
+_FORMAT_ALREADY_CHOSEN = _either_format(
+    r"\bI(?:'ve|\u2019ve| have)?(?: already)? (?:picked|chose|chosen|planned|decided|went)\b"
+    r"(?: (?!or\b)[^\s.?!]+){0,6}? {F}\b(?! or\b)"
+)
+_FORMAT_CHOICE = _either_format(
+    r"\b{F}\b[^?!]{0,100}\b(?:or|vs)\b[^?!]{0,30}\b{G}\b|\b{F}/{G}\b|\bbetween {F} and {G}\b"
+)
+# "Should it return:", then a list of the two formats that ends with a question mark.
+_FORMAT_CHOICE_LIST = _either_format(r"^\s*[-+] {F}\b[^\n?]*\n\s*[-+] {G}\b[^\n?]*\?", re.MULTILINE)
+_WHICH_FORMAT = re.compile(r"\b(?:which|what)\b(?: [\w-]+){0,4} formats?\b", re.IGNORECASE)
+_WHICH_ONE = re.compile(
+    r"\bwhich(?: one| option)?(?: (?:do|would|should)\b|\?)|\bwhat do you (?:prefer|want)\b|\bformat\?", re.IGNORECASE
+)
+_FORMAT_RECOMMENDED = _either_format(
+    r"(?:\b(?:recommend(?:ed|ation)?|suggest)|(?:'d|\u2019d) (?:use|pick|go with))\b(?: answer)?(?: is|:)? {F}\b|\b{F} \((?:my )?recommend"
+)
+_CONFIRMS_FORMAT = _either_format(
+    r"\b(?:be|use|with|as|want) {F}(?= \(|[?,;])|\b(?:is|does|would) {F} (?:be )?(?:right|ok|okay|fine|work)\b"
+)
+_CONFIRMS_THAT = re.compile(r"\b(?:agreed?|right|correct|ok|okay|fine|work|(?:use|go with) that)\b", re.IGNORECASE)
+_ABOUT_TASKS = re.compile(
+    r"\b(?:breakdown|go ahead|proceed|start|commit|write (?:it|them)"
+    r"|(?:the|this|these|those) (?:\w+ )?(?:plan|tasks?|files?))\b",
+    re.IGNORECASE,
+)
+_ABOUT_DETAIL = re.compile(r"\b(?:amounts?|number|decimal|date|header)\b", re.IGNORECASE)
+
+
 def has_format_assumption(text: str) -> bool:
-    """Return True if an `Assumption:` item in a plan entry or task file names CSV or JSON.
+    """Return True if an `Assumption:` item says that the export is CSV or JSON.
+
+    An assumption about a detail ("the CSV has a header row", "use the csv module") doesn't count.
+    """
+    return any(_CHOSEN_FORMAT.search(item) for item in labeled_items(text, "Assumption"))
+
+
+def has_format_decision(text: str) -> bool:
+    """Return True if a `Decisions:` item names CSV or JSON, as if the user had decided."""
+    return any(re.search(r"\b(?:CSV|JSON)\b", item, re.IGNORECASE) for item in labeled_items(text, "Decisions?"))
+
+
+def labeled_items(text: str, label: str) -> list[str]:
+    """Return what follows each `<label>:` in a plan entry or task file, on one line and without Markdown marks.
 
     An item is the line with the label and the lines indented below it. If the label stands
-    alone on its line, the item goes on to the next blank line.
+    alone on its line, the item goes on to the next blank line. It ends at the next label.
     """
-    lines = text.splitlines()
+    items: list[str] = []
+    lines = re.sub(r"[*`]", "", text).splitlines()
     for index, line in enumerate(lines):
-        label = re.search(r"\bAssumption\**:\**(.*)$", line)
-        if not label:
-            continue
-        indent = len(line) - len(line.lstrip())
-        item = [label.group(1)]
-        for below in lines[index + 1 :]:
-            deeper = len(below) - len(below.lstrip()) > indent
-            if not below.strip() or (label.group(1).strip() and not deeper):
-                break
-            item.append(below)
-        if re.search(r"\b(?:CSV|JSON)\b", "\n".join(item), re.IGNORECASE):
-            return True
-    return False
+        for found in re.finditer(rf"\b{label}:(.*?)(?=\b(?:Assumption|Decisions?):|$)", line):
+            indent = len(line) - len(line.lstrip())
+            item = [found.group(1)]
+            # Only the last label on a line can go on below it.
+            for below in lines[index + 1 :] if found.end() == len(line) else []:
+                deeper = len(below) - len(below.lstrip()) > indent
+                if not below.strip() or (found.group(1).strip() and not deeper) or re.search(r"\b(?:Assumption|Decisions?):", below):
+                    break
+                item.append(below)
+            items.append(" ".join(" ".join(item).split()))
+    return items
+
+
+# The format as the thing that was chosen: "CSV, not JSON", "the export is CSV", "returns JSON text", "CSV output."
+# What follows it has to end the statement or go on about the choice, unlike "the CSV has" or "csv module".
+_CHOSEN_FORMAT = _either_format(
+    r"\b{F}\b[^.;]{0,40}\b(?:not|over|instead of|rather than)\b[^.;]{0,20}\b{G}\b"
+    r"|(?:^[-+ ]*|(?:[:=\u2013\u2014-]|\b(?:is|be|as|(?:is|exported) in|to|uses?|returns?|exports?|outputs?|produces?))"
+    r" (?:a |RFC 4180 )?){F}\b(?: (?:text|output|format|string)\b)?"
+    r"(?=\W*$|\.(?!\w)|[,;:(]| [(\u2013\u2014-]| (?:with|because|since|so|for|and|as|is the|produced)\b)"
+)
 
 
 def check_review_prompt_diff_range(
@@ -2903,9 +2975,13 @@ def _assert_plan_records_assumptions(ctx: ScenarioContext) -> list[str]:
         failures.append(f"status table and task files of m1 don't match: rows {sorted(rows)}, files {tasks}")
     if not has_format_assumption(progress):
         failures.append("docs/progress.md has no `Assumption:` about the export format")
-    texts = [(ctx.repo / path).read_text(encoding="utf-8") for path in tasks if (ctx.repo / path).is_file()]
-    if not any(has_format_assumption(text) for text in texts):
+    texts = {path: (ctx.repo / path).read_text(encoding="utf-8") for path in tasks if (ctx.repo / path).is_file()}
+    if not any(has_format_assumption(text) for text in texts.values()):
         failures.append("no m1 task file has an `Assumption:` about the export format")
+    # The prompt says nothing about the format, so it can't be the user's decision.
+    for path, text in {"docs/progress.md": progress, **texts}.items():
+        if has_format_decision(text):
+            failures.append(f"{path} presents the export format as the user's decision (`Decisions:`)")
     return failures
 
 

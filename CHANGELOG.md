@@ -4,6 +4,39 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
+## 1.9.0 - 2026-12-30
+
+Milestone 4 (tasks `m4-01` through `m4-07`). The reasons are in [docs/m4-design.md](docs/m4-design.md).
+
+What you will notice after upgrading:
+
+- `plan` asks about open decisions and shows the task breakdown before it writes any file. To plan with nobody there to answer, add `no one can answer questions` to the request.
+- `run`, `next` and `<task-id>` stop if the milestone's plan review has a `blocker` that is neither fixed nor accepted by you.
+- A milestone of two or more tasks needs a final review, `/milestone-tasks review m<N>`, before it closes. Milestones that are already closed stay closed.
+- A task or fix that changes behavior starts with a failing test, and ends with the project's full test command.
+
+### Added
+
+- **Review of the finished milestone:** once every task of a milestone is `done` and reviewed, `/milestone-tasks review m<N>` checks in an independent session that the goals work end to end and that the tasks fit together. While tasks are left to build, the same command still reviews the plan. The report goes to `docs/reviews/m<N>-review.md` and the result to a new `m<N>` row in the status table (`m4-03`).
+  - `/milestone-tasks fix m<N>` fixes the findings in one session, or records a blocker that you accept. A fixed blocker gets a re-review. After the first milestone fix, you decide whether a blocker that is left gets another fix.
+  - `run` does the milestone review and its fixes after the last task. `next` (with no task ready), `plan` and `status` print the review or fix that is due, and `plan` stops on it unless you say to go on.
+  - The milestone closes when this review settles. One with a single task still closes with its task review. An older milestone counts as closed if it has a summary in `docs/progress.md` or an archive file. If it has neither, and two or more tasks that are all finished and reviewed, its review is now due.
+  - If your Finish rule opens a pull request per task, the milestone review, its fixes and the closeout share one pull request from the branch `m<N>-review`.
+- **Eight eval scenarios**, 15 in total: `next-blocked-by-plan-review` (`m4-01`), `milestone-review-seam` and `milestone-review-clean` (`m4-03`), `review-unnamed-input` and `review-clean-approves` (`m4-04`), `plan-asks-first` and `plan-records-assumptions` (`m4-05`), and `next-full-suite` (`m4-06`). The harness can also check the agent's last message (`m4-01`), and fills in its review prompt from the template of the skill being tested (`m4-04`). There are 90 unit tests, up from 68.
+
+### Changed
+
+- **Plan-review blockers stop work:** `run`, `next` and `<task-id>` stop before they change anything, name each unresolved `blocker` and print the review command. A later plan review that no longer lists it clears it, and so does your acceptance by name, which is recorded in `docs/progress.md`. Open `should-fix` findings are named and don't stop work. A plan review is still optional (`m4-01`).
+- **`plan` settles open questions first:** it asks only about decisions that would change the tasks, all in one message and each with a recommended answer, and then waits for your yes to the breakdown. If nothing is open, it asks nothing. Your answers are recorded as `Decisions:` (`m4-05`).
+  - If your request says that no one can answer, `plan` uses its recommended answers and marks each one as an `Assumption:`. You correct or confirm them with `/milestone-tasks plan m<N>, <answers>`, and a plan review lists the ones that are left. An assumed Finish rule reads `commit only (assumed)`, and `plan` never assumes that you approve a deploy.
+  - A plain `claude -p "/milestone-tasks plan m1"` now prints the questions or the breakdown and writes nothing.
+- **Failing test first, full suite last:** the progress entry quotes the failing and the passing run, and names every failure of the full test command, including older ones. Docs, configuration, refactors that keep behavior, and code without a test runner need no new test. `plan`, the templates and the reviewers' checks follow the same rules (`m4-06`).
+- **Questions about work outside a task's scope survive the session:** a task or its fix saves a checkpoint before it asks, and records your answer in the task file (`m4-06`).
+- **A fix session can't dismiss a `blocker` that it thinks is wrong.** A disputed one gets a re-review, like a fixed one (`m4-06`).
+- **Reviewers record how they tried to break the work:** task, plan and milestone reviews have a new **Probes** section with at least three attempts beyond the acceptance criteria, and a line that says what wasn't checked. `run` stops if a review step writes a report without one. Whether reviews find more this way hasn't been measured (`m4-04`).
+- **The closeout rules moved** from `SKILL.md` to [closeout.md](skills/milestone-tasks/references/closeout.md), which a session opens only when it closes a milestone (`m4-02`).
+- [SECURITY.md](SECURITY.md) supported versions are `1.9.x` and `1.8.x`. Its security model now covers milestone reviews (`m4-03`), and unattended planning, the full test command and the reviewers' probes (`m4-07`).
+
 ## 1.8.0 - 2026-12-29
 
 Milestone 3 (tasks `m3-01` through `m3-07`).

@@ -29,11 +29,11 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | done | m4-03 | fixes applied |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | done | m4-04 | fixes applied |
 | m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | done | m4-05 | fixes applied |
-| m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | todo | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | — |
+| m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | done | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | pending |
 
 ## Codebase Patterns & Gotchas
 - [Role routing](../README.md#role-routing-optional) during Mode 6 (`run.md`, `references/role-routing.md`) is strictly opt-in via user-set `**Role settings:**` or per-run instructions (host defaults apply otherwise; ignored on untrusted branches/forks/clones; unsupported or unavailable requested models/efforts stop and report rather than silently falling back; see [effort-benchmark.md](effort-benchmark.md)). Under PR-per-task Finish rules, `run.md` confirms the PR merged, switches to the target branch, fast-forwards (`git pull --ff-only`), and requires an empty `git status --short` before launching the next `todo` task.
-- [Review verdicts and workflow status](../README.md#reading-a-review) align 3 ways: 0 blockers and 0 should-fix -> verdict `approve` (any capitalization/formatting, e.g. `**Approve.**`; Review `approved`); 0 blockers and 1+ should-fix -> verdict `changes requested` (Review `changes requested`, fixed without a re-review); 1+ blockers -> verdict `approve once the blockers are fixed` (Review `changes requested`, re-review after fixing). Mode 4 still routes any older or external `approve` listing findings to fixes. Every report has the sections Verification (**Checks run** in a plan review), Probes, Findings, Verdict, in that order. `review-prompt-template.md`, `write-review-prompt.md`, `run-review.md`, `plan-review.md` and `milestone-review.md` each define them, with the same rules for probes: change all five together (`test_review_files_agree_on_the_report_sections` checks the order only). The **Tests:** check is the same line, word for word, in the first three of them (`test_review_files_agree_on_the_tests_check`).
+- [Review verdicts and workflow status](../README.md#reading-a-review) align 3 ways: 0 blockers and 0 should-fix -> verdict `approve` (any capitalization/formatting, e.g. `**Approve.**`; Review `approved`); 0 blockers and 1+ should-fix -> verdict `changes requested` (Review `changes requested`, fixed without a re-review); 1+ blockers -> verdict `approve once the blockers are fixed` (Review `changes requested`, re-review after fixing). Mode 4 still routes any older or external `approve` listing findings to fixes. Every report has the sections Verification (**Checks run** in a plan review), Probes, Findings, Verdict, in that order. `review-prompt-template.md`, `write-review-prompt.md`, `run-review.md`, `plan-review.md` and `milestone-review.md` each define them, with the same rules for probes: change all five together (`test_review_files_agree_on_the_report_sections` checks the order only). The **Tests:** check is the same line, word for word, in the first three of them (`test_review_files_agree_on_the_tests_check`). The example's review prompt (`examples/url-shortener/`) copies the template's rules, checks and output format: update it too, because tests check only the order of its sections.
 - Validate with `python3 scripts/validate.py` (stdlib only; must exit 0), `python3 -m unittest discover -s tests -v`, and `python3 evals/run_evals.py --dry-run` (also exercised by `tests/test_validate.py`). Keep `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords` equal across `plugin.json` and `.claude-plugin/plugin.json` (`plugin.json` keys must match Agent Plugins 1.0.0); sync `SKILL.md` `metadata.version`, any root marketplace `description`/`version`, and a `## <version>` (or `## [<version>]`) heading in `CHANGELOG.md`. `docs/` (including `docs/archive/`), `.github/`, and `evals/` Markdown are link-checked. Tests and evals build temp fixtures dynamically (never commit a fixture `SKILL.md`, so installers scanning for `SKILL.md` don't find a fake skill).
 - `SKILL.md` loads on every use: keep only shared rules and the mode routing table under 8,000 bytes (Codex cuts plugin skills there). A mode never opens another mode's file, so rules it relies on must live in `SKILL.md`, its own file, or a file it opens. `validate.py` checks the byte limit, that every reference is linked from `SKILL.md`, and that links stay inside the skill folder.
 - The repo is zero-dependency: no `pip` or npm dependencies in the shipped skill, `scripts/`, `tests/`, or `evals/`.
@@ -445,3 +445,66 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - Criterion 10: `python3 scripts/validate.py` -> `Validation passed (99 markdown files checked).`; `python3 -m unittest`, run by class and method at the same time -> 90 tests, all `OK`; `python3 evals/run_evals.py --dry-run` -> `15/15 passed`, also with `--agent codex`. All exit 0; failures: none. `SKILL.md` is unchanged (7,808 bytes).
   - Criterion 11: still `[unverified]`. The user hasn't approved paid model calls.
 - **Open items:** `run.md` doesn't pass the user's answer on to a fix subagent. That needs one line in its **Fix** step and the user's yes to a wider scope.
+
+### 2026-12-30 — m4-07: Prepare v1.9.0 release
+- **Base:** 238b680
+- **Built:** the tree is ready to release as `v1.9.0`. Nothing was tagged or published.
+  - The three version fields say `1.9.0`. No shared manifest field changed, so `.claude-plugin/marketplace.json` stays as it is.
+  - `CHANGELOG.md` has a `## 1.9.0` section. It starts with the four changes that current users will notice.
+  - `SECURITY.md` supports `1.9.x` and `1.8.x`. Its security model now covers unattended planning, the full test command and the reviewers' probes. `m4-03` had already added the milestone review.
+  - `README.md`: the diagram shows the yes to the task breakdown, the stop on an open plan-review blocker, the single-task case and accepted blockers. The Quick Start names the failing test, the full test command, and how to answer a run that stopped with a question.
+  - `examples/url-shortener/`: the review prompt has the template's current tests check, the progress entry has the **Test first** and **Full suite** lines, and the review mentions both. The design doc now says "random" codes, as the task and its review do. `m4-04` had left that contradiction open; it is older than `m4`.
+- **Files changed:** `plugin.json`, `.claude-plugin/plugin.json`, `skills/milestone-tasks/SKILL.md` (version only), `CHANGELOG.md`, `SECURITY.md`, `README.md`, `examples/url-shortener/docs/` (`design.md`, `progress.md`, `reviews/m1-01-review-prompt.md`, `reviews/m1-01-review.md`), `docs/tasks/m4-07-v1-9-0-release-prep.md`, `docs/progress.md`.
+- **Test first:** no new test: docs and configuration (version fields).
+- **Full suite:** all 90 unit tests, run by class and method at the same time after the last edit -> `OK`; failures: None. The single command `python3 -m unittest discover -s tests -v` runs in CI on the pull request.
+- **Acceptance:**
+  - Versions and changelog (criterion 1): a script that reads the three fields -> `1.9.0 1.9.0 1.9.0`. Each changelog line was compared with the commits in `git log v1.8.0..238b680`, their changed files and the current text of the mode files. The lines about `SECURITY.md` that name `m4-07` describe this commit. Counts: `python3 evals/run_evals.py --list` -> 15 scenarios (7 in `v1.8.0`); `grep -c "    def test_" tests/test_validate.py` -> `90` (`68` at `v1.8.0`).
+  - Behavior changes (criterion 2): the four are the list at the top of the section.
+  - Review results (criterion 3): `m4-04` recorded no counts. The changelog says that the effect hasn't been measured, and a search of both files for claims of better reviews finds nothing else.
+  - README (criterion 4): a script compared its commands with the mode table, its files list with **Files** in `SKILL.md`, and its repository tree with the disk -> every mode and file is there, and no path is missing on disk. The diagram was compared with the mode files by hand, and Mermaid's own parser accepts it. `grep -rniE "last (task )?review|closes with|closeout"` over `README.md`, `SECURITY.md`, `skills/` and `examples/` finds no text that closes a milestone of two or more tasks with its last task review.
+  - Checks (criterion 5): `python3 scripts/validate.py` -> `Validation passed (99 markdown files checked).`; `python3 evals/run_evals.py --dry-run` -> `15/15 passed`, also with `--agent codex`; `wc -c skills/milestone-tasks/SKILL.md` -> `7808`. All exit 0.
+  - Plugin (criterion 6): `claude plugin validate .` (Claude Code 2.1.358) -> `Validation passed`, exit 0.
+  - Live suite (criterion 7): `[unverified]`. `python3 evals/run_evals.py --agent claude` makes paid model calls, which the user hasn't approved for this run. No live eval was run in all of `m4`, so no agent has followed the new instructions in a test yet.
+  - No release (criterion 8): `git tag -l v1.9.0` and `git ls-remote --tags origin v1.9.0` -> no output; `gh release view v1.9.0` -> `release not found`.
+- **Owner's steps to publish** (none was run; start once this task's pull request is merged):
+  1. Get the merged version and check it:
+
+     ```bash
+     git checkout main && git pull --ff-only origin main && git log -1 --oneline && grep -q '"version": "1.9.0"' plugin.json && echo OK
+     ```
+
+  2. Recommended before tagging: the milestone review of `m4`. Open a fresh session in this repository and paste:
+
+     ```text
+     Read skills/milestone-tasks/SKILL.md in this repository and follow it, not an installed copy of the skill. Run `/milestone-tasks review m4`. m4 is already closed: review it anyway.
+     ```
+
+     The installed 1.8.0 can't do this: it takes `review m4` for a plan review and doesn't know `fix m4`. So start the message for every command that this review prints with the same first sentence, or update the installed copy first. The review and its fixes share one pull request from the branch `m4-review`. If a fix changes what the skill does, add it to the `## 1.9.0` section.
+  3. Recommended before tagging: the live evals, which make paid model calls. Reviews can take longer than the default 300 s:
+
+     ```bash
+     python3 evals/run_evals.py --agent claude --timeout 900
+     ```
+
+  4. If you tag on a later day, change the date in `## 1.9.0 - 2026-12-30` in `CHANGELOG.md` first, and merge that.
+  5. Tag the merged `main` and push the tag:
+
+     ```bash
+     git checkout main && git pull --ff-only origin main
+     git tag -a v1.9.0 -m "milestone-tasks 1.9.0"
+     git push origin v1.9.0
+     git ls-remote --tags origin v1.9.0
+     ```
+
+  6. Create the GitHub release from the changelog section:
+
+     ```bash
+     awk '/^## 1\.9\.0/{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/v1.9.0-notes.md && gh release create v1.9.0 --verify-tag --title "v1.9.0" --notes-file /tmp/v1.9.0-notes.md
+     ```
+
+- **Discoveries for next tasks:**
+  - This is the last task of `m4`. The installed 1.8.0 closes the milestone when this task's review settles. The heading of its summary has to be `### <date> — Milestone 4 complete`, because the new version finds closed milestones by it.
+  - `git merge-base --octopus` with the `**Base:**` of all seven tasks -> `d7e7a2e`. That is where the range of the milestone review starts.
+- **Open items:**
+  - The owner's steps above.
+  - `run.md` still doesn't pass the user's answer on to a fix subagent, and a milestone fix that needs a change outside its tasks' scope asks without a checkpoint (both from `m4-06`). They change what a mode does, which is out of scope here.

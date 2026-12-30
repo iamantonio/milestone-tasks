@@ -1,6 +1,7 @@
 # m4-07: Prepare v1.9.0 release
 
-**Status:** todo
+**Status:** done
+**Base:** 238b680
 **Depends on:** m4-01, m4-02, m4-03, m4-04, m4-05, m4-06
 
 ## Goal
@@ -28,14 +29,14 @@ Out of scope:
 - Produces: a release-ready tree, and the owner's publish commands in this task's progress entry.
 
 ## Acceptance criteria
-- [ ] All three version fields say `1.9.0`, and `CHANGELOG.md` has a `## 1.9.0` section whose every line matches a merged change.
-- [ ] The changelog names the behavior changes a current user will notice: `run` and `next` can stop on a plan review, a milestone now needs a final review before it closes, `plan` asks before writing files, and behavior changes need a failing test first.
-- [ ] `CHANGELOG.md` and `README.md` claim better review results only if the counts recorded in `m4-04` show them.
-- [ ] `README.md`'s diagram, command table, guardrails, files list and repository tree match the skill files.
-- [ ] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0, and `wc -c skills/milestone-tasks/SKILL.md` prints less than 8,000.
-- [ ] `claude plugin validate .` exits 0, or is recorded as `[unverified]` with the reason.
-- [ ] The whole live suite, `python3 evals/run_evals.py --agent claude`, is run once and its results recorded, or recorded as `[unverified]` with the reason.
-- [ ] `git tag -l v1.9.0` prints nothing, and the progress entry lists the owner's exact publish commands and how to run the milestone review on `m4`.
+- [x] All three version fields say `1.9.0`, and `CHANGELOG.md` has a `## 1.9.0` section whose every line matches a merged change.
+- [x] The changelog names the behavior changes a current user will notice: `run` and `next` can stop on a plan review, a milestone now needs a final review before it closes, `plan` asks before writing files, and behavior changes need a failing test first.
+- [x] `CHANGELOG.md` and `README.md` claim better review results only if the counts recorded in `m4-04` show them.
+- [x] `README.md`'s diagram, command table, guardrails, files list and repository tree match the skill files.
+- [x] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0, and `wc -c skills/milestone-tasks/SKILL.md` prints less than 8,000.
+- [x] `claude plugin validate .` exits 0, or is recorded as `[unverified]` with the reason.
+- [x] The whole live suite, `python3 evals/run_evals.py --agent claude`, is run once and its results recorded, or recorded as `[unverified]` with the reason. *(Met by the last option: the live suite was not run.)*
+- [x] `git tag -l v1.9.0` prints nothing, and the progress entry lists the owner's exact publish commands and how to run the milestone review on `m4`.
 
 ## Review focus
 - Compare every changelog line with the actual commits.

@@ -3,7 +3,7 @@
 Illustrative review of `git diff 7d3e0b1..a4f91c2` against `docs/design.md`, `docs/tasks/m1-01-storage-and-shortener.md`, and `docs/progress.md`.
 
 ## Verification
-- `pytest -q` passed all 14 tests in 0.18 seconds, including collision retries and click counting.
+- `pytest -q` passed all 14 tests in 0.18 seconds, including collision retries and click counting. It is the project's full test command. The progress entry quotes the same tests failing with `ModuleNotFoundError` before the code existed.
 - `pytest -q tests/test_codes.py -k rejects` passed 6 cases covering unsafe schemes, an empty hostname, an overlong URL and whitespace-only input.
 - `pytest -q tests/test_storage.py -k wal` passed 1 test confirming WAL mode.
 - `grep -nE 'execute\(f|%s|\.format\(' src/shorty/storage.py` returned no matches. Manual inspection of every SQL call in that file confirmed that it binds input values with `?` placeholders.

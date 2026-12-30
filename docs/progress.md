@@ -28,7 +28,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | done | m4-02 | fixes applied |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | done | m4-03 | fixes applied |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | done | m4-04 | fixes applied |
-| m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | done | m4-05 | pending |
+| m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | done | m4-05 | changes requested |
 | m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | todo | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | — |
 
 ## Codebase Patterns & Gotchas
@@ -423,3 +423,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - No agent has followed the new instructions yet.
   - `run.md` wasn't in scope. If a fix in a run stops with a question, `run` stops too, but its **Fix** step doesn't say to pass the user's answer to the next fix subagent, as its **Task** step does. Until then, answer with `/milestone-tasks fix <task id>, <answer>`.
   - A milestone fix that needs a change outside its tasks' scope still only stops and asks, without a checkpoint.
+
+### 2026-12-30 — m4-06 review
+- Reviewed `b957455..991e5aa` (PR #24): 0 blockers, 5 should-fix, 7 nits. Verdict: changes requested ([full review](reviews/m4-06-review.md)).

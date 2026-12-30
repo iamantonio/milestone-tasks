@@ -1,6 +1,6 @@
 # Effort shadow mode benchmark
 
-**Automatic effort selection remains disabled.** The [current rules](../README.md#effort-shadow-mode) suggest effort separately for implementations and reviews. In this replay, those choices took 12.5% less aggregate time than the previous predictions and recovered the same 27 historical review findings. A fixed pairing of Medium for implementation and Extra High for review recovered one more finding in less time.
+**Automatic effort selection remains disabled.** The [current rules](../README.md#role-routing-optional) suggest effort separately for implementations and reviews. In this replay, those choices took 12.5% less aggregate time than the previous predictions and recovered the same 27 historical review findings. A fixed pairing of Medium for implementation and Extra High for review recovered one more finding in less time.
 
 ## Results from December 26, 2026
 

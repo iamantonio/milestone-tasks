@@ -1,6 +1,7 @@
 # Project Progress
 
 **Finish rule:** <ask the user; default: commit only>
+<!-- Optional for `/milestone-tasks run`: **Role settings:** task/fix: effort=medium; review: effort=xhigh (host defaults apply if omitted; user-set only) -->
 
 ## Status
 

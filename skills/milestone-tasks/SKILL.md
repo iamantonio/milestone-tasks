@@ -43,7 +43,7 @@ Match the command or request below. **Read its file in full before acting.** Nev
 | 3 | `review [m<N> or <task id>]`: review plan, task, or write prompt | the one file **Mode 3** below names |
 | 4 | `fix <task id>`: fix findings or record approval | [fix.md](references/fix.md); at step 8, if a blocker was fixed, [write-review-prompt.md](references/write-review-prompt.md) |
 | 5 | `status`, or the command alone | [status.md](references/status.md) |
-| 6 | `run <milestone>` (only when asked) | [run.md](references/run.md); before first launch unless opted out, [effort-shadow-mode.md](references/effort-shadow-mode.md) |
+| 6 | `run <milestone>` (only when asked) | [run.md](references/run.md); if `**Role settings:**` is set or requested for the run, [role-routing.md](references/role-routing.md) |
 
 ## Mode 3: review (`/milestone-tasks review [m<N> | <task id>]`)
 

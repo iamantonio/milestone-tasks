@@ -23,8 +23,10 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 INLINE_CODE_RE = re.compile(r"(`+)(?:(?!\1).)+?\1")
 WIN_ABS_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
+# Reject zero-width, line/paragraph separators (U+2028/U+2029), bidi overrides,
+# soft hyphens, BOM, and Unicode tag characters.
 HIDDEN_UNICODE_RE = re.compile(
-    r"[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad\U000e0000-\U000e007f]"
+    r"[\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\u00ad\U000e0000-\U000e007f]"
 )
 EXPECTED_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 
@@ -52,7 +54,7 @@ SHARED_MANIFEST_FIELDS = (
 
 # Markdown that is link-checked: these files plus every *.md under these folders.
 LINK_SCAN_FILES = ("README.md", "SECURITY.md", "CHANGELOG.md")
-LINK_SCAN_DIRS = ("skills", "examples", "docs", ".github")
+LINK_SCAN_DIRS = ("skills", "examples", "docs", ".github", "evals")
 
 # Marketplace names Claude Code reserves (code.claude.com/docs/en/plugins/marketplace-reference,
 # "Reserved names", checked 2026-12-11). Names starting with "claudeai-" are reserved too.
@@ -483,7 +485,9 @@ def check_repo_hygiene(root: Path, errors: list[str]) -> None:
             text = path.read_bytes().decode("utf-8")
         except UnicodeDecodeError:
             continue
-        for lineno, line in enumerate(text.splitlines(), start=1):
+        # Split on '\n' rather than str.splitlines() so U+2028/U+2029 and control
+        # characters like \x0b/\x0c are preserved and reported on their real lines.
+        for lineno, line in enumerate(text.split("\n"), start=1):
             for match in HIDDEN_UNICODE_RE.finditer(line):
                 errors.append(
                     f"{path_rel}:{lineno}: disallowed hidden/bidirectional Unicode U+{ord(match.group(0)):04X}"

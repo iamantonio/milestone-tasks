@@ -10,12 +10,17 @@ plugin manifests sit in the repo for skill installers to discover.
 
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
@@ -367,6 +372,10 @@ class LinkTests(RepoTestCase):
         self.write(".github/PULL_REQUEST_TEMPLATE.md", "[x](missing.md)\n")
         self.assertOneError(".github/PULL_REQUEST_TEMPLATE.md:1: broken link")
 
+    def test_broken_link_in_evals_is_rejected(self) -> None:
+        self.write("evals/README.md", "See [missing](nope.md).\n")
+        self.assertOneError("evals/README.md:1: broken link -> nope.md")
+
     def test_links_in_code_are_ignored(self) -> None:
         self.write("docs/code.md", "```\n[x](missing.md)\n```\n\nInline `[y](gone.md)` too.\n")
         self.assertValid()
@@ -409,6 +418,96 @@ class SkillLayoutTests(RepoTestCase):
     def test_link_out_of_the_skill_folder_is_rejected(self) -> None:
         self.write("skills/demo/assets/template.md", "# Template\n\n[guide](../../../docs/guide.md)\n")
         self.assertOneError("skills/demo/assets/template.md:3: link leaves the skill folder")
+
+
+class HygieneTests(RepoTestCase):
+    def test_line_separator_u2028_is_rejected(self) -> None:
+        self.write("docs/guide.md", "# Guide\u2028hidden\n\nBody.\n")
+        self.assertOneError("docs/guide.md:1:", "U+2028")
+
+    def test_paragraph_separator_u2029_is_rejected(self) -> None:
+        self.write("docs/guide.md", "# Guide\n\nLine\u2029hidden.\n")
+        self.assertOneError("docs/guide.md:3:", "U+2029")
+
+    def test_em_dash_is_accepted(self) -> None:
+        self.write("docs/guide.md", "# Guide\n\nEm dash \u2014 allowed.\n")
+        self.assertValid()
+
+    def test_crlf_line_endings_are_accepted(self) -> None:
+        path = self.root / "docs" / "guide.md"
+        path.write_bytes(b"# Guide\r\n\r\nBack to [README](../README.md).\r\n")
+        self.assertValid()
+
+
+class EvalDryRunTests(unittest.TestCase):
+    @staticmethod
+    def _load_run_evals():
+        spec = importlib.util.spec_from_file_location("run_evals", REPO / "evals" / "run_evals.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        return module
+
+    def test_evals_dry_run_cli_passes(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "evals" / "run_evals.py"), "--dry-run", "--json"],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["dry_run"])
+        self.assertGreaterEqual(payload["total"], 6)
+        self.assertEqual(payload["passed"], payload["total"], payload)
+        self.assertEqual(list((REPO / "evals").rglob("SKILL.md")), [])
+
+    def test_evals_dry_run_passes_without_agent_binaries(self) -> None:
+        run_evals = self._load_run_evals()
+        real_which = shutil.which
+
+        def which_without_agents(cmd: str, *args, **kwargs):
+            if cmd in ("claude", "codex"):
+                return None
+            return real_which(cmd, *args, **kwargs)
+
+        with mock.patch.object(run_evals.shutil, "which", side_effect=which_without_agents):
+            for agent in ("claude", "codex"):
+                with self.subTest(agent=agent):
+                    out = io.StringIO()
+                    err = io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        code = run_evals.main(["--dry-run", "--agent", agent])
+                    self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+
+            out = io.StringIO()
+            err = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = run_evals.main(["--agent", "claude", "--scenario", "status-readonly"])
+            self.assertEqual(code, 2)
+            self.assertIn("not found on PATH", err.getvalue())
+
+    def test_evals_command_builder_and_verdict_parser(self) -> None:
+        run_evals = self._load_run_evals()
+        tricky_prompt = "-weird; $(echo nope)"
+        claude_argv, claude_stdin = run_evals.build_agent_command("claude", Path("/tmp/demo"), tricky_prompt)
+        self.assertIsNone(claude_stdin)
+        self.assertEqual(claude_argv[-2:], ["--", tricky_prompt])
+
+        codex_argv, codex_stdin = run_evals.build_agent_command("codex", Path("/tmp/demo"), tricky_prompt)
+        self.assertEqual(codex_argv[-1], "-")
+        self.assertEqual(codex_stdin, tricky_prompt)
+
+        self.assertEqual(run_evals.extract_verdict("## Verdict\n**`approve`**\n"), "approve")
+        self.assertEqual(run_evals.extract_verdict("## Verdict\n`changes requested`\n"), "changes requested")
+        self.assertEqual(
+            run_evals.extract_verdict("## Verdict\n**Approve once the blockers are fixed.**\n"),
+            "approve once the blockers are fixed",
+        )
+        self.assertIsNone(run_evals.extract_verdict("## Verdict\nCannot approve yet.\n"))
 
 
 class RealRepositoryTests(unittest.TestCase):

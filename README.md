@@ -334,7 +334,8 @@ claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-
 │   └── workflows/
 │       └── validate.yml                     # CI check for manifests, frontmatter, and links
 ├── docs/                                    # Project history and benchmark results
-├── tests/                                   # Validator unit tests
+├── evals/                                   # Local behavioral eval harness (--dry-run + live CLI runs)
+├── tests/                                   # Validator and eval dry-run unit tests
 ├── scripts/
 │   └── validate.py                          # Zero-dependency validation script
 ├── examples/
@@ -354,6 +355,8 @@ python3 -m unittest discover -s tests -v
 ```
 
 CI runs both commands on Python 3.12. Two optional parser comparisons run when PyYAML is installed.
+
+- **Local behavioral evals:** `python3 evals/run_evals.py --dry-run` builds isolated temporary Git repos and verifies fixture preconditions and assertion helpers with zero LLM or network calls (also exercised by `tests/test_validate.py`). Before a release, run live behavioral evals locally with `python3 evals/run_evals.py --agent claude` or `python3 evals/run_evals.py --agent codex` — see [`evals/README.md`](evals/README.md) for scenarios and options.
 
 ## License
 

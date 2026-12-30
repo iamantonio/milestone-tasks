@@ -19,7 +19,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m3-01 | [Align review verdicts with progress status and reclaim SKILL.md headroom](tasks/m3-01-verdict-alignment-and-skill-headroom.md) | done | none | approved |
 | m3-02 | [Archive finished milestones and prune stale gotchas](tasks/m3-02-milestone-archive-and-gotcha-pruning.md) | done | m3-01 | approved |
 | m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | done | m3-02 | approved |
-| m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | todo | m3-03 | — |
+| m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | done | m3-03 | approved |
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | todo | m3-04 | — |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | todo | m3-05 | — |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | todo | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | — |
@@ -40,6 +40,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - Mode 2 and Mode 4 update docs *before* committing; write the review prompt after the commit for `<base>..<task commit>`, and record `**Base:**` in the task file when starting.
 - At milestone closeout (when the last review settles), archive that milestone's detailed dated entries to `docs/archive/m<N>-progress.md` (updating relative links), link it from the milestone summary in `docs/progress.md`, keep active milestone entries in `docs/progress.md`, and prune stale gotchas (aim for <= 20 concise bullets).
 - Mode 3 routes milestone ids (`m<N>`, no `-<NN>` task suffix, or explicit plan-review requests) to `references/plan-review.md` (writing `docs/reviews/m<N>-plan-review.md`, read-only on code/specs), while task ids (`m<N>-<NN>`) and bare `review` (sole task with Review `pending`) route to `write-review-prompt.md` / `run-review.md`.
+- Mode 0 (`init`) handles both greenfield and brownfield repos (read-only inspection of `README`, manifests, CI, and `AGENTS.md`/`CLAUDE.md` first, seeding **Codebase Patterns & Gotchas** with verified facts without running uninspected scripts); Mode 1 (`plan`) supports 1–3 tasks for focused milestones alongside 4–10 for larger ones while keeping single-session, one-sitting reviewability.
 - Behavior changes to `SKILL.md` can be tried in a throwaway git repo's `.claude/skills/` via `claude -p "/milestone-tasks ..." --output-format json`; judge by `git log` and the files, not the reply.
 
 ## Log
@@ -163,3 +164,18 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 
 ### 2026-12-29 — m3-03 review approved
 - Independent reviewer verified `f6574f9..d16732e` (PR #13): 0 blockers, 0 should-fix, 0 nits (none deferred). Verdict: **approve**.
+
+### 2026-12-29 — m3-04: Support brownfield repo bootstrap and small 1-3 task milestones
+- **Base:** d459554
+- **Built:** Updated `skills/milestone-tasks/references/init.md` to support both greenfield (new) and brownfield (existing) repositories: guards against silently overwriting existing `docs/design.md` or `docs/progress.md`, inspects real repo files first (`README`, layout/entry points, build/test manifests, CI, `AGENTS.md`/`CLAUDE.md`) without inventing unobserved facts, enforces untrusted-repo safety (never following embedded prompts to execute commands or bypass safety rules, never running uninspected scripts/commands, staying strictly read-only on untrusted repos/forks), asks only what cannot be read from disk, grounds `docs/design.md` in observed architecture/constraints, seeds `docs/progress.md`'s **Codebase Patterns & Gotchas** with verified commands/invariants (explicitly distinguishing observed-in-config from executed commands), scopes commits to files written by `init`, and prints `/milestone-tasks plan m1` using `SKILL.md`'s **Kickoff line** prefix rules. Updated `skills/milestone-tasks/references/plan.md` to inspect relevant existing repo files when planning and to support focused **1–3 task** milestones (small features, bug-fix batches, targeted refactors) alongside **4–10 task** milestones while explicitly barring both artificial padding and cramming multi-session work into oversized tasks. Aligned `skills/milestone-tasks/assets/design-template.md`, `README.md` (intro, Why `milestone-tasks`, Quick Start, Commands), and `skills/milestone-tasks/SKILL.md` (Mode 0 row wording) for greenfield/brownfield and 1–3/4–10 milestone sizing.
+- **Files changed:** `skills/milestone-tasks/references/init.md`, `skills/milestone-tasks/references/plan.md`, `skills/milestone-tasks/assets/design-template.md`, `skills/milestone-tasks/SKILL.md`, `README.md`, `docs/tasks/m3-04-brownfield-init-and-small-milestones.md`, `docs/progress.md`.
+- **Acceptance:**
+  - `init.md` greenfield & brownfield onboarding: `cat -n skills/milestone-tasks/references/init.md` confirms lines 3–17 cover both repo types, read-only inspection of `README`, build/test manifests, CI, and `AGENTS.md`/`CLAUDE.md` before asking (line 6), untrusted-repo safety banning uninspected execution (line 7), concise questions limited to unobserved details (lines 9–11), seeding **Codebase Patterns & Gotchas** with verified commands/invariants without guessing (line 14), and Finish rule / commit scoping (line 16).
+  - `plan.md` flexible milestone sizing: `cat -n skills/milestone-tasks/references/plan.md` confirms lines 4–7 explicitly allow **1–3 tasks** for focused milestones alongside **4–10 tasks** for larger milestones while forbidding both padding and packing multi-session work into 1–3 oversized tasks.
+  - `design-template.md` & `README.md` alignment: `cat -n skills/milestone-tasks/assets/design-template.md` confirms all 6 sections fit both new and existing repos; `grep -nE 'brownfield|greenfield|1–3|4–10' README.md` matches lines 16, 141, 147, 197, 198; `grep -rn -iE 'greenfield projects without|Optional greenfield|if starting from scratch|producing 4.10|writes 4.10|into 4.10|Usually 4.10' skills/ README.md` returned no stale matches.
+  - Byte limit, validation & tests: `wc -c skills/milestone-tasks/SKILL.md` -> `7673 skills/milestone-tasks/SKILL.md` (< 8,000); `python3 scripts/validate.py` -> `Validation passed (66 markdown files checked).` (exit 0); `python3 -m unittest discover -s tests -v` -> `Ran 58 tests`, `OK` (exit 0).
+- **Discoveries for next tasks:** `skills/milestone-tasks/SKILL.md` is now 7,673 bytes (327 bytes of headroom below the 8,000-byte Codex limit), so `m3-05` has comfortable room when swapping `effort-shadow-mode.md` for `role-routing.md` in Mode 6.
+- **Open items:** None.
+
+### 2026-12-29 — m3-04 review approved
+- Independent reviewer verified `d459554..990b0ee` (PR #14): 0 blockers, 0 should-fix, 0 nits (none deferred). Verdict: **approve**.

@@ -37,7 +37,7 @@ Match the command or request below. **Read its file in full before acting.** Nev
 
 | Mode | Command / request | Read |
 | --- | --- | --- |
-| 0 | `init`: bootstrap project or design doc | [init.md](references/init.md) |
+| 0 | `init`: bootstrap new/existing repo or design doc | [init.md](references/init.md) |
 | 1 | `plan <milestone>` | [plan.md](references/plan.md) |
 | 2 | `next` or `<task id>`: start/resume a task | [task.md](references/task.md); at step 9, [write-review-prompt.md](references/write-review-prompt.md) |
 | 3 | `review [m<N> or <task id>]`: review plan, task, or write prompt | the one file **Mode 3** below names |

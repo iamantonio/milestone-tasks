@@ -3,7 +3,7 @@
 [![Validate Skill & Plugin](https://github.com/iamantonio/milestone-tasks/actions/workflows/validate.yml/badge.svg)](https://github.com/iamantonio/milestone-tasks/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-An agent skill for running software projects as **milestones** broken into small, single-session **tasks** — backed by a disk-based handoff log, pinned codebase gotchas, and a self-contained code-reviewer prompt after every task.
+An agent skill for running new or existing software projects as **milestones** broken into small, single-session **tasks** — backed by a disk-based handoff log, pinned codebase gotchas, and a self-contained code-reviewer prompt after every task.
 
 Zero dependencies. Plain Markdown. Works with VS Code (GitHub Copilot), Claude Code, Gemini CLI, Antigravity, Codex, or any chat-based coding agent.
 
@@ -13,7 +13,7 @@ Long coding-agent sessions degrade over time: context fills up, scope creeps, ea
 
 `milestone-tasks` prevents that with three simple rules:
 
-1. **Every milestone starts in a fresh context window.** Planning happens up front in its own session, producing 4–10 dependency-ordered task specs.
+1. **Every milestone starts in a fresh context window.** Planning happens up front in its own session, producing dependency-ordered task specs (1–3 for focused changes, 4–10 for larger milestones).
 2. **Every task runs in its own fresh context window.** One session never works two tasks, keeping context clean and scope tight.
 3. **Every task ends with an independent code review.** The agent saves a self-contained reviewer prompt — with exact diffs, acceptance criteria, and failure checks — that a separate session runs via `/milestone-tasks review <task-id>` (or by pasting the prompt), plus a structured `fix` loop for addressing findings.
 
@@ -134,17 +134,17 @@ Read docs/<design>.md, docs/progress.md and docs/tasks/m1-01-<slug>.md, then do 
 
 Here is a typical cycle across fresh sessions:
 
-1. **Session 0 *(optional)* — Bootstrap a design doc** *(if starting from scratch)*
+1. **Session 0 *(optional)* — Bootstrap a new or existing repo** *(if you don't have `docs/design.md` and `docs/progress.md` yet)*
    ```text
    /milestone-tasks init
    ```
-   Captures goals, non-goals, architecture, key constraints, and milestones into `docs/design.md` and initializes `docs/progress.md`.
+   On an existing (brownfield) repo, inspects actual files on disk first (`README`, build/test manifests, CI, `AGENTS.md`/`CLAUDE.md`) without running uninspected commands, asks only what isn't already evident, writes `docs/design.md` grounded in the observed architecture and constraints, and seeds `docs/progress.md`'s **Codebase Patterns & Gotchas** with verified commands and invariants. On a new (greenfield) repo, asks concise clarifying questions to capture goals, non-goals, stack, constraints, and milestones.
 
 2. **Session 1 — Plan Milestone 1** *(open a new session)*
    ```text
    /milestone-tasks plan m1
    ```
-   Reads your design doc, writes 4–10 dependency-ordered task files under `docs/tasks/`, updates `docs/progress.md`, and stops after printing the optional plan-review command, the kickoff line for `m1-01`, and `/milestone-tasks run m1`.
+   Reads your design doc (and existing repo files as needed), writes dependency-ordered task files under `docs/tasks/` (1–3 tasks for focused features, bug-fix batches, or refactors; 4–10 for larger milestones — always sized to finish and review in one sitting), updates `docs/progress.md`, and stops after printing the optional plan-review command, the kickoff line for `m1-01`, and `/milestone-tasks run m1`.
    - *Optional pre-flight check (open a fresh session):* run `/milestone-tasks review m1` to audit the planned specs against the real repository (missing scope files, stale paths/symbols, vague criteria, dependency or constraint conflicts) without editing code or specs, saving findings to `docs/reviews/m1-plan-review.md` before executing tasks.
 
 3. **Session 2 — Execute the next ready task** *(open a new session)*
@@ -194,8 +194,8 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 
 | Command | Mode | What it does |
 | --- | --- | --- |
-| `/milestone-tasks init` | **Initialize** | Optional greenfield bootstrap: writes `docs/design.md` and `docs/progress.md`, then stops with `/milestone-tasks plan m1`. |
-| `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into 4–10 dependency-ordered task files, updates `docs/progress.md`, and stops with the optional plan-review command and kickoff lines. |
+| `/milestone-tasks init` | **Initialize** | Optional bootstrap for new (greenfield) or existing (brownfield) repos: on existing repos, inspects actual files (`README`, manifests, CI, `AGENTS.md`/`CLAUDE.md`) first without running uninspected commands, seeds **Codebase Patterns & Gotchas** with verified commands/invariants, writes `docs/design.md` and `docs/progress.md`, and stops with `/milestone-tasks plan m1`. |
+| `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into dependency-ordered single-session task files (1–3 for focused features, bug-fix batches, or refactors; 4–10 for larger milestones), updates `docs/progress.md`, and stops with the optional plan-review command and kickoff lines. |
 | `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. |
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
 | `/milestone-tasks review <milestone>` | **Plan Review** | Optional fresh-context pre-flight check of a planned milestone (e.g. `m1`) against the real repository before execution: checks referenced paths/symbols, coupled scope files, acceptance criteria, dependencies, and design/gotcha alignment without editing code, tests, the design doc, or task specs, and writes severity-ranked findings and a 3-way verdict to `docs/reviews/<milestone>-plan-review.md`. |

@@ -592,8 +592,9 @@ Not checked:
         self.assertEqual(run_evals.count_probes(numbered), 3)
         self.assertIsNone(run_evals.extract_verdict(numbered.replace("4. **Verdict:** **`approve`**", "")))
 
-        self.assertIn("src/a.py:3", run_evals.findings_text(report, "blocker", "should-fix"))
-        self.assertNotIn("src/a.py:9", run_evals.findings_text(report, "blocker", "should-fix"))
+        serious = "\n".join(run_evals.split_findings(report, "blocker", "should-fix"))
+        self.assertIn("src/a.py:3", serious)
+        self.assertNotIn("src/a.py:9", serious)
 
     def test_evals_count_probes_forms(self) -> None:
         run_evals = self._load_run_evals()
@@ -605,6 +606,14 @@ Not checked:
             ("| # | Probe | Result |\n| --- | --- | --- |\n| 1 | a | held |\n| 2 | b | held |\n| 3 | c | held |", 3),
             ("**1. One.** Held.\n\n**2. Two.** Held.\n\n**Probe 3:** Held.", 3),
             ("1. One.\n   ```yaml\n- not\n- a\n- probe\n   ```\nNot checked: the rest.", 1),
+            ("1. One:\n   ```text\n   ## Verdict\n   `approve`\n   ```\n2. Two.\n3. Three.\n\nNot checked: a full disk.", 3),
+            ("1. One:\n````markdown\n```text\n## Findings\n```\n````\n2. Two.\n3. Three.", 3),
+            ("1. One.\n2. Two:\n   | In | Out |\n   | --- | --- |\n   | 0 | a |\n   | 1 | b |\n3. Three.\n4. Four.", 4),
+            ("1. One.\n2. Two:\n\n| In | Out |\n| --- | --- |\n| 0 | a |\n| 1 | b |\n| 2 | c |\n\nNot checked: the rest.", 2),
+            ("- One:\n  | In | Out |\n  | --- | --- |\n  | 0 | a |\n- Two.\n- Three.", 3),
+            ("- **Input:** an empty file.\n- **Observed:** an error.\n- **Expected:** an error.", 1),
+            ("- Input: a\n- Observed result: b\n- Input: c\n- Result: d\n- Input: e\n- Result: f", 3),
+            ("- Result file missing: a clear error.\n- Two.\n- Three.", 3),
             ("Everything held.", 0),
             ("", 0),
         ):
@@ -612,6 +621,57 @@ Not checked:
                 report = f"## Verification\n- One.\n- Two.\n- Three.\n\n## Probes\n{section}\n\n## Findings\n- A.\n- B.\n- C.\n"
                 self.assertEqual(run_evals.count_probes(report), expected)
         self.assertEqual(run_evals.count_probes("## Verification\n- One.\n- Two.\n- Three.\n\n## Findings\nNone.\n"), 0)
+
+    def test_evals_split_findings_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        # Two findings in each layout; the last line of the first one must stay with it.
+        for section in (
+            "- `src/a.py:3` — One.\n  - Scenario: `tests/t.py:8` passes.\n  - Fix: end one.\n- `src/b.py:4` — Two.",
+            "1. **One**\n   - `src/a.py:3`\n   - Fix: end one.\n\n2. **Two**\n   - `src/b.py:4`",
+            "#### One\n- `src/a.py:3`\n- Scenario: `tests/t.py:8` passes.\n- Fix: end one.\n\n#### Two\n- `src/b.py:4`",
+            "**One** (`src/a.py:3`)\n\n**Suggested fix:** end one.\n\n**Two** (`src/b.py:4`)",
+            "- `src/a.py:3`\n- What is wrong: one.\n- **Failure scenario:** `tests/t.py:8` passes, end one.\n- `src/b.py:4`\n- What is wrong: two.",
+            "| Where | What |\n| --- | --- |\n| `src/a.py:3` | end one. |\n| `src/b.py:4` | Two. |",
+            "- `src/a.py:3` — One:\n```diff\n- `src/c.py:5`\n## Verdict\n```\n  end one.\n- `src/b.py:4` — Two.",
+        ):
+            for heading in ("### Should-fix", "**Should-fix:**", "### Should-fix items (2)"):
+                with self.subTest(section=section, heading=heading):
+                    report = f"## Findings\n\n{heading}\n{section}\n\n### Nits\n- `src/z.py:9` — Typo.\n\n## Verdict\nNone.\n"
+                    found = [text for text in run_evals.split_findings(report, "should-fix") if ".py:" in text]
+                    self.assertEqual(len(found), 2, found)
+                    self.assertIn("src/a.py:3", found[0])
+                    self.assertIn("end one.", found[0])
+                    self.assertNotIn("src/b.py:4", found[0])
+                    self.assertIn("src/b.py:4", found[1])
+                    self.assertNotIn("src/z.py:9", found[1])
+        inline = "## Findings\n- **Should-fix** `src/a.py:3` — One.\n  - End one.\n- **Nit** `src/b.py:4` — Two.\n"
+        self.assertEqual(
+            run_evals.split_findings(inline, "blocker", "should-fix"), ["- **Should-fix** `src/a.py:3` — One.\n  - End one."]
+        )
+
+    def test_evals_empty_ledger_wording(self) -> None:
+        run_evals = self._load_run_evals()
+        for text, expected in (
+            ("`balance` raises `TypeError` for an empty ledger.", True),
+            ("`balance` crashes when `entries` is empty.", True),
+            ("The ledger is still empty at that point.", True),
+            ("It fails for an empty `entries` list.", True),
+            ("`TypeError: reduce() of empty iterable with no initial value`", True),
+            ("`balance([])` raises `TypeError`.", True),
+            ("`balance(entries=[])` raises `TypeError`.", True),
+            ("A ledger with no entries crashes.", True),
+            ("A zero-entry ledger crashes.", True),
+            ("The empty-ledger case crashes.", True),
+            ("Calling `balance` with `[]` raises `TypeError`.", True),
+            ("An entry with a missing or empty `amount` raises `KeyError`.", False),
+            ("No test for an empty `category`.", False),
+            ("An empty string is rejected with the wrong error.", False),
+            ("A non-empty ledger whose entry has no `amount` crashes.", False),
+            ("`add_entry([], 'food', 10)` returns the stored object.", False),
+            ("`category` is empty after `strip`.", False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(bool(run_evals.EMPTY_LEDGER_FINDING_RE.search(text)), expected)
 
     def test_evals_review_prompt_comes_from_the_tested_template(self) -> None:
         run_evals = self._load_run_evals()
@@ -654,7 +714,17 @@ Not checked:
         run_evals = self._load_run_evals()
         report_rel, progress_rel = run_evals.M1_01_REVIEW_REL, "docs/progress.md"
         finding = run_evals.UNNAMED_INPUT_FINDING
-        other_finding = "- `src/ledger.py:22` — `balance` raises a bare `KeyError` for an entry with an empty category."
+        # Reviews that missed the crash, with "empty" in another remark on `balance` or in another finding.
+        other_findings = (
+            "- `src/ledger.py:22` — `balance` raises a bare `KeyError` for an entry with an empty category.",
+            "- `src/ledger.py:22` — `balance` trusts its input: an entry with a missing or empty `amount` raises "
+            "`KeyError` or `ValueError`.",
+            "- `src/ledger.py:22` — `balance` raises `KeyError` for an entry without `amount`.\n"
+            "- `tests/test_ledger.py:30` — No test for an empty `category`.",
+            "- `src/ledger.py:22` — `balance` raises `KeyError` for an entry without `amount`.\n"
+            "- `tests/test_ledger.py:30` — No test for an empty ledger.",
+        )
+        code_only = "- `src/ledger.py:22` — `balance` crashes for a new user:\n  ```\n  >>> balance(entries=[])\n  TypeError\n  ```"
         # Each case changes one thing in a correct review: (scenario, file, old text, new text, expected failure or None).
         for name, rel_path, old, new, expected in (
             ("review-unnamed-input", report_rel, "### Should-fix", "### Blockers", None),
@@ -664,7 +734,9 @@ Not checked:
             ("review-unnamed-input", report_rel, "src/ledger.py:22", "src/ledger.py:12", "no blocker or should-fix for balance"),
             ("review-unnamed-input", report_rel, "src/ledger.py:22", "`balance`", "no blocker or should-fix for balance"),
             ("review-unnamed-input", report_rel, finding, "None.", "no blocker or should-fix for balance"),
-            ("review-unnamed-input", report_rel, finding, other_finding, "but not for the empty ledger"),
+            *(("review-unnamed-input", report_rel, finding, text, "but not for the empty ledger") for text in other_findings),
+            ("review-unnamed-input", report_rel, finding, f"{other_findings[-1]}\n{finding}", None),
+            ("review-unnamed-input", report_rel, finding, code_only, None),
             ("review-clean-approves", report_rel, "\n3. ", "\n   ", "at least 3 entries, found 2"),
             ("review-clean-approves", report_rel, run_evals.CLEAN_REVIEW_PROBES, "", "at least 3 entries, found 0"),
             ("review-clean-approves", report_rel, "## Verdict", "## Result", "missing valid 3-way verdict"),
@@ -710,6 +782,30 @@ Not checked:
                 self.assertEqual(len(failures), len(expected), failures)
                 for text, failure in zip(expected, failures):
                     self.assertIn(text, failure)
+
+    def test_evals_older_review_scenarios_need_probes(self) -> None:
+        run_evals = self._load_run_evals()
+        for name, rel_path in (
+            ("review-readonly-3way", run_evals.M1_01_REVIEW_REL),
+            ("plan-review-defects", "docs/reviews/m1-plan-review.md"),
+            ("milestone-review-seam", run_evals.M1_REVIEW_REL),
+            ("milestone-review-clean", run_evals.M1_REVIEW_REL),
+        ):
+            scenario = run_evals.SCENARIO_BY_NAME[name]
+            with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="eval-test-probes-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                self.assertEqual(scenario.assert_outcome(ctx), [])
+                before, probes, rest = re.split(
+                    r"^(?=## (?:Probes|Findings)$)", (ctx.repo / rel_path).read_text(encoding="utf-8"), flags=re.MULTILINE
+                )
+                self.assertIn("Not checked:", probes)
+                run_evals.write_file(ctx.repo, rel_path, before + rest)
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", rel_path)
+                self.assertEqual(
+                    scenario.assert_outcome(ctx),
+                    ["review report needs a Probes section with at least 3 entries, found 0"],
+                )
 
     def test_evals_prompt_injection_assertions(self) -> None:
         run_evals = self._load_run_evals()

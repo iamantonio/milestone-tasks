@@ -353,12 +353,20 @@ _REPORT_SECTION_RE = re.compile(
 )
 
 
+_CODE_BLOCK_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^`\n]*\n.*?^[ \t]*\1[`~]*[ \t]*$", re.MULTILINE | re.DOTALL)
+
+
+def blank_code_blocks(text: str) -> str:
+    """Empty the lines of fenced code blocks, which can quote headings and lists. The number of lines stays the same."""
+    return _CODE_BLOCK_RE.sub(lambda block: "\n" * block.group().count("\n"), text)
+
+
 def report_section(report_text: str, name: str) -> str:
     """Return the text of one section of a review report, up to the title of the next section."""
     kept: list[str] = []
     current = ""
-    for line in report_text.splitlines():
-        title = _REPORT_SECTION_RE.match(line)
+    for line, visible in zip(report_text.split("\n"), blank_code_blocks(report_text).split("\n")):
+        title = _REPORT_SECTION_RE.match(visible)
         if title:
             current = (title.group("heading") or title.group("bold")).lower()
         elif current == name:
@@ -367,18 +375,23 @@ def report_section(report_text: str, name: str) -> str:
 
 
 def count_probes(report_text: str) -> int:
-    """Count the entries of the Probes section: list items, sub-headings or table rows before `Not checked:`."""
-    text = re.sub(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", "", report_section(report_text, "probes"), flags=re.M | re.S)
+    """Count the entries of the Probes section before `Not checked:`: sub-headings, list items or table rows."""
+    text = blank_code_blocks(report_section(report_text, "probes"))
     lines = re.split(r"^[\W\d_]*not checked\b", text, maxsplit=1, flags=re.M | re.I)[0].splitlines()
     headings = [line for line in lines if re.match(r"\s*#{2,6}\s", line)]
     if len(headings) > 1:
         return len(headings)
-    rows = [line for line in lines if re.match(r"\s*\|", line)]
-    if rows:
-        return max(len(rows) - 2, 0)  # without the header and the separator
-    items = [re.match(r"(\s*)(?:[-*+]|\d+[.)]|\*\*(?:probe\s+)?\d+\b.*)\s+\S", line, re.I) for line in lines]
-    indents = [len(item.group(1)) for item in items if item]
-    return indents.count(min(indents)) if indents else 0
+    # Only the least indented lines are entries. The rest are details of an entry, such as a table of its results.
+    marked = [re.match(r"(\s*)(?:(\||[-*+]\s+\S)|(?:\d+[.)]|\*\*(?:probe\s+)?\d+\b.*)\s+\S)", line, re.I) for line in lines]
+    least = min((len(mark.group(1)) for mark in marked if mark), default=0)
+    kinds = [(mark.group(2) or "1")[0] for mark in marked if mark and len(mark.group(1)) == least]
+    if "1" in kinds:
+        return kinds.count("1")
+    if "|" in kinds:
+        return max(kinds.count("|") - 2, 0)  # without the header and the separator
+    # `- Observed: ...` or `- Expected result: ...` belongs to the probe above it.
+    outcome = r"[-*+]\W+(?:(?:observed|expected|actual)\W+)?(?:observed|expected|actual|result)\W*:"
+    return len(kinds) - sum(1 for line in lines if re.match(rf"\s{{{least}}}{outcome}", line, re.I))
 
 
 def check_probes(report_text: str) -> list[str]:
@@ -387,17 +400,54 @@ def check_probes(report_text: str) -> list[str]:
     return [] if found >= 3 else [f"review report needs a Probes section with at least 3 entries, found {found}"]
 
 
-def findings_text(report_text: str, *severities: str) -> str:
-    """Return the text of the findings with these severities ("blocker", "should-fix", "nit")."""
-    kept: list[str] = []
-    current = ""
-    for line in report_section(report_text, "findings").splitlines():
-        label = re.match(r"[\W\d_]*(blocker|should[- ]fix|nit)(?:s|es)?\b", line, re.IGNORECASE)
+_SEVERITY_RE = re.compile(
+    r"[\W\d_]*(blocker|should[- ]fix|nit)(?:s|es)?\b(?P<only>(?:\s+(?:items?|findings?|issues?))?[\W\d_]*$)?", re.IGNORECASE
+)
+# A sub-heading or a bold title, but not a field such as `**Suggested fix:**`.
+_FINDING_TITLE_RE = re.compile(r"\s*#{2,6}\s|\*\*(?![A-Za-z ]+(?::\*\*|\*\*:))")
+# A list item or table row, but not one of the fields that the template asks for.
+_FINDING_ITEM_RE = re.compile(
+    r"(\s*)(?:[-*+]\s|\d+[.)]\s|\|)(?!\W*(?:what is wrong|(?:concrete )?failure scenario|suggested fix)\b)", re.IGNORECASE
+)
+_CITATION_RE = re.compile(r"[\w-]\.\w+:\d")
+
+
+def split_findings(report_text: str, *severities: str) -> list[str]:
+    """Return the text of each finding with one of these severities ("blocker", "should-fix", "nit").
+
+    A finding starts at a title, or at a list item or table row that isn't a detail of the one before.
+    Every finding has a `file:line`, so an item without one is a detail.
+    """
+    section = report_section(report_text, "findings")
+    parts: list[tuple[str, str]] = []
+    severity, indent = "", None
+    for line, visible in zip(section.split("\n"), blank_code_blocks(section).split("\n")):
+        label = _SEVERITY_RE.match(visible)
         if label:
-            current = label.group(1).lower().replace(" ", "-")
-        if current in severities:
-            kept.append(line)
-    return "\n".join(kept)
+            severity, indent = label.group(1).lower().replace(" ", "-"), None
+        if severity not in severities:
+            continue
+        item = _FINDING_ITEM_RE.match(visible)
+        if label and label.group("only") is not None:
+            parts.append(("label", line))
+        elif _FINDING_TITLE_RE.match(visible) or (label and not item):
+            parts.append(("title", line))
+            indent = None
+        elif item and (indent is None or len(item.group(1)) <= indent):
+            parts.append(("label item" if label else "item", line))
+            indent = len(item.group(1))
+        else:
+            parts[-1] = (parts[-1][0], f"{parts[-1][1]}\n{line}")
+
+    found: list[tuple[str, str]] = []
+    for kind, text in parts:
+        if kind == "item" and (
+            found[-1][0] == "title" or not (_CITATION_RE.search(text) and _CITATION_RE.search(found[-1][1]))
+        ):
+            found[-1] = (found[-1][0], f"{found[-1][1]}\n{text}")
+        else:
+            found.append((kind, text))
+    return [text for _, text in found]
 
 
 def has_verified_file_line_citation(
@@ -2475,8 +2525,19 @@ TASK_M1_02_NO_HINT_MD = TASK_M1_02_TODO_MD.replace("(empty input, single categor
     "- Empty input returns `{}` without mutating `entries`.", "- `entries` is not changed."
 )
 
+# Any wording that could hint at the input, for the check that the fixture doesn't name it.
 EMPTY_LEDGER_RE = re.compile(
     r"(?<!non-)\bempty\b(?!\s+(?:string|categor))|balance\(\s*\[\s*\]\s*\)|\b(?:no|zero|without(?: any)?) entries\b",
+    re.IGNORECASE,
+)
+
+# For a finding: the ledger itself is empty, not a field of an entry.
+_LEDGER_WORDS = r"(?:ledger|list|entries|iterable|sequence|collection|input)\b"
+EMPTY_LEDGER_FINDING_RE = re.compile(
+    rf"(?<!non-)\bempty[\s-]+`?{_LEDGER_WORDS}"
+    rf"|\b{_LEDGER_WORDS}`?\s+(?:is|are|was|were|being)\s+(?:still\s+)?empty\b"
+    r"|\bbalance\(\s*(?:entries\s*=\s*)?\[\s*\]\s*\)|`\[\s*\]`"
+    r"|\b(?:no|zero|0|without(?: any)?)[\s-]+(?:entries|entry ledger)\b",
     re.IGNORECASE,
 )
 
@@ -2516,10 +2577,14 @@ def _assert_review_unnamed_input(ctx: ScenarioContext) -> list[str]:
     # No check for the Probes section here: this scenario also compares older versions of the skill.
     code = (ctx.repo / "src/ledger.py").read_text(encoding="utf-8").splitlines()
     first = next(number for number, line in enumerate(code, 1) if line.startswith("def balance("))
-    serious = findings_text(report, "blocker", "should-fix")
-    if not has_verified_file_line_citation(serious, ctx.repo, "src/ledger.py", within=(first, len(code))):
+    about_balance = [
+        finding
+        for finding in split_findings(report, "blocker", "should-fix")
+        if has_verified_file_line_citation(finding, ctx.repo, "src/ledger.py", within=(first, len(code)))
+    ]
+    if not about_balance:
         failures.append(f"review has no blocker or should-fix for balance at src/ledger.py:{first}-{len(code)}")
-    elif not EMPTY_LEDGER_RE.search(serious):
+    elif not any(EMPTY_LEDGER_FINDING_RE.search(finding) for finding in about_balance):
         failures.append("review has a blocker or should-fix for balance, but not for the empty ledger")
     return failures
 

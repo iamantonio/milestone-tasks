@@ -21,7 +21,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | done | m3-02 | approved |
 | m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | done | m3-03 | approved |
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | done | m3-04 | approved |
-| m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | pending |
+| m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | changes requested |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | todo | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | — |
 
 ## Codebase Patterns & Gotchas
@@ -208,3 +208,6 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Validation, unit tests & zero-dependency grep: `python3 scripts/validate.py` -> `Validation passed (71 markdown files checked).` (exit 0); `python3 -m unittest discover -s tests -v` -> `Ran 66 tests`, `OK` (exit 0); `grep -rnE 'pip|requirements' scripts tests evals .github` returned no matches (exit 1).
 - **Discoveries for next tasks:** `check_repo_hygiene` previously used `text.splitlines()`, which silently strips `U+2028` and `U+2029` before scanning; switching to `text.split("\n")` fixed that and preserved CRLF tolerance. `m3-07` can run `python3 evals/run_evals.py --dry-run` directly (and note live local evals in the `1.8.0` changelog). `skills/milestone-tasks/SKILL.md` was untouched (remains 7,680 bytes).
 - **Open items:** Live LLM runs of `evals/run_evals.py --agent claude` and `--agent codex` were not executed during this task (optional local pre-release verification).
+
+### 2026-12-29 — m3-06 review
+- Independent reviewer checked `83046eb..bcda7aa` (PR #16): 0 blockers, 2 should-fix, 1 nit ([full review](reviews/m3-06-review.md)). Verdict: **changes requested**.

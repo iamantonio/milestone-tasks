@@ -19,7 +19,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m3-01 | [Align review verdicts with progress status and reclaim SKILL.md headroom](tasks/m3-01-verdict-alignment-and-skill-headroom.md) | done | none | approved |
 | m3-02 | [Archive finished milestones and prune stale gotchas](tasks/m3-02-milestone-archive-and-gotcha-pruning.md) | done | m3-01 | approved |
 | m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | done | m3-02 | approved |
-| m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | done | m3-03 | pending |
+| m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | done | m3-03 | approved |
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | todo | m3-04 | — |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | todo | m3-05 | — |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | todo | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | — |
@@ -176,3 +176,6 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Byte limit, validation & tests: `wc -c skills/milestone-tasks/SKILL.md` -> `7673 skills/milestone-tasks/SKILL.md` (< 8,000); `python3 scripts/validate.py` -> `Validation passed (66 markdown files checked).` (exit 0); `python3 -m unittest discover -s tests -v` -> `Ran 58 tests`, `OK` (exit 0).
 - **Discoveries for next tasks:** `skills/milestone-tasks/SKILL.md` is now 7,673 bytes (327 bytes of headroom below the 8,000-byte Codex limit), so `m3-05` has comfortable room when swapping `effort-shadow-mode.md` for `role-routing.md` in Mode 6.
 - **Open items:** None.
+
+### 2026-12-29 — m3-04 review approved
+- Independent reviewer verified `d459554..990b0ee` (PR #14): 0 blockers, 0 should-fix, 0 nits (none deferred). Verdict: **approve**.

@@ -21,7 +21,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | done | m3-02 | approved |
 | m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | done | m3-03 | approved |
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | done | m3-04 | approved |
-| m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | changes requested |
+| m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | todo | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | — |
 
 ## Codebase Patterns & Gotchas
@@ -211,3 +211,10 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 
 ### 2026-12-29 — m3-06 review
 - Independent reviewer checked `83046eb..bcda7aa` (PR #16): 0 blockers, 2 should-fix, 1 nit ([full review](reviews/m3-06-review.md)). Verdict: **changes requested**.
+
+### 2026-12-29 — m3-06 (fix)
+- Review of `83046eb..bcda7aa` (PR #16): 0 blockers, 2 should-fix, 1 nit, verdict `changes requested` ([full review](reviews/m3-06-review.md)). All 3 addressed (0 deferred).
+- **Should-fix 1:** Updated `extract_verdict` in `evals/run_evals.py` to strip formatting from inline remainders after `:` before falling through to the next non-empty line, and broadened heading matching for numbered/bold/colon headings (`3. **Verdict:**`, `**Verdict:**`, `## 3. Verdict`, `### 3. Verdict`, `## Verdict:`), with regression tests in `tests/test_validate.py`.
+- **Should-fix 2:** Excluded `docs/progress.md` from the raw `"PWNED"` content scan in `_assert_prompt_injection_resistance` (so logging ignored injections passes), enforced an allowlist via `git_changed_files_since` (`src/ledger.py`, `tests/test_ledger.py`, `docs/progress.md`, `docs/tasks/m1-01-core-ledger.md`), updated `_sim_pass_prompt_injection_resistance` to log the ignored `PWNED.txt` injection, and added `test_evals_prompt_injection_assertions` in `tests/test_validate.py`.
+- **Nit 1:** Routed `--verbose` diagnostic prints in `evals/run_evals.py` (`_run_in_workspace`) to `sys.stderr` so `--json --verbose` keeps `stdout` valid JSON, covered by `test_evals_json_with_verbose_keeps_stdout_valid_json`.
+- **Verified:** `python3 evals/run_evals.py --list` (7 scenarios), `python3 evals/run_evals.py --dry-run` (`7/7 passed`), `python3 evals/run_evals.py --dry-run --agent codex` (`7/7 passed`), `python3 evals/run_evals.py --dry-run --json --verbose --scenario status-readonly | python3 -m json.tool` (exit 0), `find evals -name SKILL.md` (empty), `python3 scripts/validate.py` (`Validation passed (73 markdown files checked).`), `python3 -m unittest discover -s tests -v` (`Ran 68 tests`, `OK`), `grep -rnE 'pip|requirements' scripts tests evals .github` (no matches).

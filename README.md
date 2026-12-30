@@ -144,7 +144,8 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks plan m1
    ```
-   Reads your design doc, writes 4–10 dependency-ordered task files under `docs/tasks/`, updates `docs/progress.md`, and stops after printing the kickoff line for `m1-01`.
+   Reads your design doc, writes 4–10 dependency-ordered task files under `docs/tasks/`, updates `docs/progress.md`, and stops after printing the optional plan-review command, the kickoff line for `m1-01`, and `/milestone-tasks run m1`.
+   - *Optional pre-flight check (open a fresh session):* run `/milestone-tasks review m1` to audit the planned specs against the real repository (missing scope files, stale paths/symbols, vague criteria, dependency or constraint conflicts) without editing code or specs, saving findings to `docs/reviews/m1-plan-review.md` before executing tasks.
 
 3. **Session 2 — Execute the next ready task** *(open a new session)*
    ```text
@@ -172,7 +173,7 @@ Here is a typical cycle across fresh sessions:
 
 6. **Repeat** until every task in `m1` is `done` and reviewed. With the last review settled, the agent appends a milestone summary to `docs/progress.md`, archives `m1`'s detailed entries to `docs/archive/m1-progress.md`, prunes stale gotchas, and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
-> **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"review m1-01"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
+> **Tip:** You don't have to memorize slash commands. The skill also activates on natural requests like *"plan milestone 2 into tasks"*, *"review m1 plan"*, *"check milestone status"*, *"start the next task"*, *"work on m1-03"*, *"review m1-01"*, *"fix review findings for m1-02"*, or in any project that already has `docs/progress.md` and `docs/tasks/`.
 
 ## Commands & Modes
 
@@ -194,13 +195,14 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | Command | Mode | What it does |
 | --- | --- | --- |
 | `/milestone-tasks init` | **Initialize** | Optional greenfield bootstrap: writes `docs/design.md` and `docs/progress.md`, then stops with `/milestone-tasks plan m1`. |
-| `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into 4–10 dependency-ordered task files, updates `docs/progress.md`, and stops with the first kickoff line. |
+| `/milestone-tasks plan <milestone>` | **Plan** | Splits a milestone (e.g. `m1`) into 4–10 dependency-ordered task files, updates `docs/progress.md`, and stops with the optional plan-review command and kickoff lines. |
 | `/milestone-tasks next` | **Execute** | Resumes an `in progress` checkpoint or runs the first `todo` task whose dependencies are all `done`. |
 | `/milestone-tasks <task-id>` | **Execute** | Runs or resumes a specific task (e.g. `m1-02`) in a fresh session. |
-| `/milestone-tasks review [task-id]` | **Review** | If no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session or subagent without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
+| `/milestone-tasks review <milestone>` | **Plan Review** | Optional fresh-context pre-flight check of a planned milestone (e.g. `m1`) against the real repository before execution: checks referenced paths/symbols, coupled scope files, acceptance criteria, dependencies, and design/gotcha alignment without editing code, tests, the design doc, or task specs, and writes severity-ranked findings and a 3-way verdict to `docs/reviews/<milestone>-plan-review.md`. |
+| `/milestone-tasks review [task-id]` | **Review** | For a task id (e.g. `m1-01`, or bare `review` for the sole task with Review `pending`): if no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session or subagent without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
 | `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. Addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. For an external review run outside the skill, a clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. |
 | `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes or merges, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
-| `/milestone-tasks status`, or `/milestone-tasks` alone | **Status** | Read-only snapshot of milestone progress, blockers, pending reviews, and the next kickoff line. Never trips the fresh-context guard. |
+| `/milestone-tasks status`, or `/milestone-tasks` alone | **Status** | Read-only snapshot of milestone progress, blockers, unresolved plan reviews, pending task reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Reading a review
 
@@ -266,6 +268,7 @@ your-project/
     │   ├── m1-02-catalog-extractor.md
     │   └── ...
     └── reviews/
+        ├── m1-plan-review.md            # Optional pre-execution milestone plan review findings & verdict
         ├── m1-01-review-prompt.md       # Saved zero-context reviewer prompt
         ├── m1-01-review.md              # Saved reviewer findings & verdict (written by review, read by fix)
         └── ...

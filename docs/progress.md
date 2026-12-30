@@ -27,7 +27,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | done | m4-01 | approved |
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | done | m4-02 | fixes applied |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | done | m4-03 | fixes applied |
-| m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | done | m4-04 | pending |
+| m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | done | m4-04 | changes requested |
 | m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | todo | m4-05 | — |
 | m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | todo | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | — |
 
@@ -369,3 +369,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - `m4-06`: the acceptance criteria of a planned task are written in step 6 of `plan.md`.
   - `m4-07`: `init.md` and the example's plan entry weren't in scope. The example has no `Decisions:` line, which is allowed when nothing was open.
 - **Open items:** no agent has followed the new instructions yet. `plan-asks-first` recognizes a question only by its question mark, so a correct reply without one would fail; read the reply before trusting such a failure. No scenario covers the breakdown, an answer that goes into the design doc, or the plan review's list of assumptions.
+
+### 2026-12-30 — m4-05 review
+- Reviewed `0a7eadf..86b444b` (PR #23): 0 blockers, 5 should-fix, 4 nits. Verdict: changes requested ([full review](reviews/m4-05-review.md)).

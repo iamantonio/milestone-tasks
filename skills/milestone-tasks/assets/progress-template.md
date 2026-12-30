@@ -9,7 +9,7 @@
 | m1-01 | <title> | todo | none | — |
 
 ## Codebase Patterns & Gotchas
-Durable facts, build/test commands, and traps discovered across tasks. Every fresh session reads this first.
+Durable facts, build/test commands, and traps discovered across tasks. Every fresh session reads this first. Prune stale or superseded bullets at each milestone boundary (aim for <= 20 concise bullets).
 
 - *(Add invariants, test commands, and gotchas as tasks uncover them.)*
 
@@ -27,3 +27,5 @@ Durable facts, build/test commands, and traps discovered across tasks. Every fre
 - **Discoveries for next tasks:** <facts later tasks need>
 - **Open items:** <anything left open, or None>
 -->
+
+<!-- At milestone closeout, keep the milestone summary (linking docs/archive/m<N>-progress.md) and active milestone entries here, and move the completed milestone's detailed dated entries into docs/archive/m<N>-progress.md. -->

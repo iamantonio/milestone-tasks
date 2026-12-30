@@ -82,4 +82,10 @@ Read docs/<design>.md, docs/progress.md and docs/tasks/m<N>-<NN>-<slug>.md, then
 
 ## Starting a new milestone
 
-When every task of a milestone is `done` and the last review is settled (`approved` or `fixes applied`), append a milestone summary to `docs/progress.md` (what works now, open issues carried forward, unresolved review findings) and tell the user to open a new session for `/milestone-tasks plan m<N+1>`.
+When every task of a milestone is `done` and the last review is settled (`approved` or `fixes applied`), close it out in `docs/progress.md`:
+
+- Append a milestone summary (what works now, open issues carried forward, unresolved review findings) linking the archive below.
+- Move that completed milestone's detailed dated entries into `docs/archive/m<N>-progress.md` (updating any relative links that move one directory deeper), keeping the milestone summary and any active milestone's entries in `docs/progress.md`.
+- Prune stale or superseded bullets from **Codebase Patterns & Gotchas**, keeping only active invariants (aim for <= 20 concise bullets).
+
+Then tell the user to open a new session for `/milestone-tasks plan m<N+1>`.

@@ -54,6 +54,6 @@ Use these exact sections:
    - What is wrong
    - Concrete failure scenario
    - Suggested fix
-3. **Verdict:** End with exactly one verdict: **`approve`** (0 blockers), or **`approve once the blockers are fixed`** (1+ blockers).
+3. **Verdict:** End with exactly one verdict: **`approve`** (0 blockers, 0 should-fix), **`changes requested`** (0 blockers, 1+ should-fix), or **`approve once the blockers are fixed`** (1+ blockers).
 
 Report only — NEVER edit source code, tests, or task specs.

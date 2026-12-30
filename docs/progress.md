@@ -30,6 +30,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | done | m4-04 | fixes applied |
 | m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | done | m4-05 | fixes applied |
 | m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | done | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | fixes applied |
+| m4 | Milestone review | done | m4-07 | changes requested |
 
 ## Codebase Patterns & Gotchas
 - [Role routing](../README.md#role-routing-optional) during Mode 6 (`run.md`, `references/role-routing.md`) is strictly opt-in via user-set `**Role settings:**` or per-run instructions (host defaults apply otherwise; ignored on untrusted branches/forks/clones; unsupported or unavailable requested models/efforts stop and report rather than silently falling back; see [effort-benchmark.md](effort-benchmark.md)). Under PR-per-task Finish rules, `run.md` confirms the PR merged, switches to the target branch, fast-forwards (`git pull --ff-only`), and requires an empty `git status --short` before launching the next `todo` task.
@@ -147,3 +148,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - The user approved the five changes, but hasn't confirmed the planning defaults D1 to D6 in the design doc.
   - Still deferred from `m3`: `claude plugin validate` and `skills-ref` in CI, `scripts/status.py`, and install checks in real clients.
 - **Unresolved review findings:** none. The seven task reviews found 0 blockers, 19 should-fix and 22 nits. All are fixed, except that nit 1 of `m4-06` is fixed only in part (the first item carried forward).
+
+### 2026-12-30 — m4 milestone review
+- Reviewed `d7e7a2e..fca2b42`, the whole of the closed milestone, at the owner's request: 0 blockers, 5 should-fix, 1 nit. Verdict: changes requested ([full review](reviews/m4-review.md)). `m4` stays closed.

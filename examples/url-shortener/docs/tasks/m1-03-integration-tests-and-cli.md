@@ -24,6 +24,7 @@ Out of scope:
 - Produces: runnable `shorty serve` command and integration test suite in `tests/test_integration.py`.
 
 ## Acceptance criteria
+- [ ] A new test of `shorty serve` in `tests/test_integration.py` fails before the change because `shorty.cli` doesn't exist yet, and passes after it. The two integration tests below can pass at once: they check behavior that `m1-01` and `m1-02` built.
 - [ ] `shorty serve --help` exits `0` and documents `--host`, `--port`, and `--db-path`.
 - [ ] Integration test creates a link, shuts down and recreates the app against the same SQLite file, and verifies `GET /{code}` still redirects and preserves click counts.
 - [ ] Integration test runs 20 concurrent `GET /{code}` requests against a file-backed SQLite DB and confirms final click count equals `20` with zero `database is locked` errors.

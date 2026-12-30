@@ -23,9 +23,9 @@ The task specs, progress log and reviews carry the handoff between sessions. For
 
 ```mermaid
 flowchart LR
-    A["Fresh Session<br/>/milestone-tasks plan m1"] --> B["docs/tasks/m1-*.md<br/>+ docs/progress.md"]
+    A["Fresh Session<br/>/milestone-tasks plan m1"] -->|"Your yes to the tasks"| B["docs/tasks/m1-*.md<br/>+ docs/progress.md"]
     B -.->|"Optional plan check"| P["Fresh Session<br/>/milestone-tasks review m1"]
-    P -.-> C
+    P -.->|"No open blocker"| C
     B --> C["Fresh Session<br/>/milestone-tasks next"]
     C --> D["Implement in scope,<br/>verify with evidence"]
     D --> E["Update progress.md, commit<br/>+ save review prompt"]
@@ -34,11 +34,11 @@ flowchart LR
     G -->|"Blockers fixed"| F
     F -->|"Approved + more tasks"| C
     G -->|"Should-fix only + more tasks"| C
-    F -->|"Approved + last task"| M["Fresh Session<br/>/milestone-tasks review m1"]
+    F -->|"Approved + last task"| M["Fresh Session<br/>/milestone-tasks review m1<br/>(skipped with a single task)"]
     G -->|"Should-fix only + last task"| M
     M -->|"Blockers or should-fix"| X["Fresh Session<br/>/milestone-tasks fix m1"]
     X -->|"Blockers fixed"| M
-    X -->|"Should-fix only"| H
+    X -->|"Should-fix only, or blockers accepted"| H
     M -->|"Approved: milestone closes"| H["Fresh Session<br/>/milestone-tasks plan m2"]
 ```
 
@@ -150,7 +150,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks plan m1
    ```
-   Reads your design doc (and existing repo files as needed) and settles what they leave open: it asks only about decisions that would change the tasks, all in one message, each with a recommended answer. If nothing is open, it asks nothing. Then it shows the task breakdown and waits for your yes before it writes any file. After that it writes dependency-ordered task files under `docs/tasks/` (1–3 tasks for focused features, bug-fix batches, or refactors; 4–10 for larger milestones — always sized to finish and review in one sitting), updates `docs/progress.md`, commits the plan (if allowed), and stops after printing the optional plan-review command, the kickoff line for `m1-01`, and `/milestone-tasks run m1`.
+   Reads your design doc (and existing repo files as needed) and settles what they leave open: it asks only about decisions that would change the tasks, all in one message, each with a recommended answer. If nothing is open, it asks nothing. Then it shows the task breakdown and waits for your yes before it writes any file. After that it writes dependency-ordered task files under `docs/tasks/` (1–3 tasks for focused features, bug-fix batches, or refactors; 4–10 for larger milestones — always sized to finish and review in one sitting) and updates `docs/progress.md`. An answer that later milestones have to follow too, or that settles something your design doc calls undecided, also goes into that doc. Then it commits these files (if allowed), but not a design doc that already had uncommitted edits, and stops after printing the optional plan-review command, the kickoff line for `m1-01`, and `/milestone-tasks run m1`.
    - *Unattended planning:* say in the request that nobody can answer, and add any answers you already have:
      ```text
      /milestone-tasks plan m1, export as CSV, no one can answer questions
@@ -162,7 +162,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks next
    ```
-   Picks the first ready task (or resumes an `in progress` checkpoint), stays strictly inside `## Scope`, verifies every acceptance criterion with fresh evidence, updates the task file and `docs/progress.md` (promoting durable gotchas), commits code and handoff together (if allowed), saves a review prompt to `docs/reviews/`, and prints the review and next-task kickoff lines.
+   Picks the first ready task (or resumes an `in progress` checkpoint), stays strictly inside `## Scope`, starts a behavior change with a failing test, verifies every acceptance criterion with fresh evidence, runs the project's full test command, updates the task file and `docs/progress.md` (promoting durable gotchas), commits code and handoff together (if allowed), saves a review prompt to `docs/reviews/`, and prints the review and next-task kickoff lines.
 
 4. **Session 3 — Independent code review** *(open a new session)*
    ```text
@@ -180,7 +180,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks run m1
    ```
-   Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. By default it uses your host's model and reasoning effort; see [role routing](#role-routing-optional) to opt into separate settings for implementation and review. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. After the last task it starts the milestone review and its fixes the same way, and stops for your decision if a blocker is left after the first milestone fix. Run the same command again to resume. It needs an agent that can launch isolated subagents (such as Claude Code, Codex, Antigravity, OpenCode, or another subagent-capable client).
+   Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. By default it uses your host's model and reasoning effort; see [role routing](#role-routing-optional) to opt into separate settings for implementation and review. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. After the last task it starts the milestone review and its fixes the same way, and stops for your decision if a blocker is left after the first milestone fix. Run the same command again to resume. If it stopped with a question, use the command it prints and add your answer. If the question came from the fix of a task, send `/milestone-tasks fix <task-id>, <answer>` first and then run again, because `run` doesn't pass that answer on. It needs an agent that can launch isolated subagents (such as Claude Code, Codex, Antigravity, OpenCode, or another subagent-capable client).
 
 6. **Repeat** until every task in `m1` is `done` and reviewed. Then review the milestone as a whole *(open a new session)*:
    ```text

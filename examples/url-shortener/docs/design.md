@@ -4,7 +4,7 @@
 Shorty is a small, self-hosted HTTP URL shortener backed by SQLite. It provides a minimal JSON API for creating short codes, HTTP `302` redirects for resolving them, and basic click counts.
 
 ## Goals
-- Deterministic, collision-safe short code generation (7-character base62)
+- Random, collision-safe short code generation (7-character base62)
 - Zero external infrastructure beyond a single local SQLite file
 - Strict URL validation (`http://` and `https://` only)
 

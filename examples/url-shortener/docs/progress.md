@@ -11,7 +11,7 @@
 | m1-03 | End-to-end integration tests & CLI runner | todo | m1-02 | — |
 
 ## Codebase Patterns & Gotchas
-- Run unit tests with `pytest -q` (uses temporary `tmp_path` SQLite DBs; never writes to repo root).
+- Full test command: `pytest -q` (uses temporary `tmp_path` SQLite DBs; never writes to repo root).
 - `LinkStore.init_db()` enables `PRAGMA journal_mode=WAL` and `PRAGMA busy_timeout=5000`; callers must invoke `init_db()` once on startup.
 - `validate_url()` strips surrounding whitespace before checking scheme and rejects URLs without a hostname (e.g. `https://`).
 - `LinkStore.create_link()` retries up to 5 times only when a short-code collision violates the unique constraint before raising `CodeGenerationError`.
@@ -25,6 +25,8 @@
 - **Base:** 7d3e0b1
 - **Built:** `src/shorty/codes.py` (URL validation + `secrets`-backed 7-char base62 generator), `src/shorty/storage.py` (`LinkStore` with WAL mode, atomic click increment, collision retries), and unit tests in `tests/test_storage.py` and `tests/test_codes.py`.
 - **Files changed:** `pyproject.toml`, `src/shorty/__init__.py`, `src/shorty/codes.py`, `src/shorty/storage.py`, `tests/test_codes.py`, `tests/test_storage.py`
+- **Test first:** `pytest -q` before the code -> `ModuleNotFoundError: No module named 'shorty'`, `2 errors`; after it -> `14 passed`
+- **Full suite:** `pytest -q` after the last edit -> `14 passed in 0.18s`; failures: None
 - **Acceptance:**
   - `pytest -q` → `14 passed in 0.18s`.
   - `pytest -q tests/test_codes.py -k rejects` → `6 passed` (`javascript:`, `data:`, `file:`, empty hostname, 2,049-char URL, whitespace-only).

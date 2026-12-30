@@ -25,6 +25,7 @@ Out of scope:
 - Produces: `create_app(db_path: str | None = None) -> FastAPI` factory in `src/shorty/api.py` and FastAPI `TestClient` tests in `tests/test_api.py`.
 
 ## Acceptance criteria
+- [ ] The new tests in `tests/test_api.py` fail before the change because `shorty.api` doesn't exist yet, and pass after it.
 - [ ] `POST /links` with `{"url": "https://example.com"}` returns `201` with `{"code": "...", "url": "https://example.com"}`.
 - [ ] `POST /links` with an invalid scheme (`javascript:alert(1)`) or > 2,048 chars returns `422` with a clear error message.
 - [ ] `GET /{code}` returns `302` with `Location` header set to the target URL and increments click count by 1.

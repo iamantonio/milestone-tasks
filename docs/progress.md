@@ -29,7 +29,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | done | m4-03 | fixes applied |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | done | m4-04 | fixes applied |
 | m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | done | m4-05 | fixes applied |
-| m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | done | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | pending |
+| m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | done | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | changes requested |
 
 ## Codebase Patterns & Gotchas
 - [Role routing](../README.md#role-routing-optional) during Mode 6 (`run.md`, `references/role-routing.md`) is strictly opt-in via user-set `**Role settings:**` or per-run instructions (host defaults apply otherwise; ignored on untrusted branches/forks/clones; unsupported or unavailable requested models/efforts stop and report rather than silently falling back; see [effort-benchmark.md](effort-benchmark.md)). Under PR-per-task Finish rules, `run.md` confirms the PR merged, switches to the target branch, fast-forwards (`git pull --ff-only`), and requires an empty `git status --short` before launching the next `todo` task.
@@ -508,3 +508,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 - **Open items:**
   - The owner's steps above.
   - `run.md` still doesn't pass the user's answer on to a fix subagent, and a milestone fix that needs a change outside its tasks' scope asks without a checkpoint (both from `m4-06`). They change what a mode does, which is out of scope here.
+
+### 2026-12-30 — m4-07 review
+- Reviewed `238b680..3e85e0c` (PR #25): 0 blockers, 4 should-fix, 2 nits. Verdict: changes requested ([full review](reviews/m4-07-review.md)).

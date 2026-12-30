@@ -529,6 +529,139 @@ def asks_for_milestone_review(reply: str, milestone: str) -> bool:
     return re.search(pattern, reply, re.IGNORECASE) is not None
 
 
+def asks_for_export_format(reply: str) -> bool:
+    """Return True if reply asks the user to choose the export format, CSV or JSON.
+
+    A question counts if it offers the choice ("CSV or JSON?", "Which format?", or "Which one?"
+    in a question about both), or if it asks to confirm a recommended format. A question about
+    the tasks or about a detail of the export doesn't count. Known limits: a question needs a
+    question mark, and a reply that says "I picked CSV" fails even if it asks whether that's right.
+    """
+    text = re.sub(r"[*`]", "", reply)
+    if _FORMAT_ALREADY_CHOSEN.search(text):
+        return False
+    # Read each numbered question or heading on its own, down to the next one. A numbered option isn't a question.
+    parts = re.split(r"^(?=#|(?:Q|Question )?\d+[.):]\s+(?!(?:CSV|JSON)\b))", text, flags=re.MULTILINE)
+    before = ""
+    for part in parts:
+        paragraphs = [paragraph.strip() for paragraph in re.split(r"\n\s*\n", part.strip())]
+        # "1. Which one? I recommend CSV." can also refer to the paragraph right before it.
+        about_both = _names_both_formats(part) or (
+            re.search(r"\b(?:CSV|JSON)\b", part) is not None and _names_both_formats(before)
+        )
+        before = paragraphs[-1]
+        for index, paragraph in enumerate(paragraphs):
+            if _FORMAT_CHOICE_LIST.search(paragraph):
+                return True
+            nearby = "\n".join(paragraphs[max(index - 1, 0) : index + 1])
+            # A recommendation next to a task belongs to the breakdown: "Is that right?" asks about the tasks.
+            recommended = _FORMAT_RECOMMENDED.search(nearby) and not re.search(r"\bm\d+-\d\d\b", nearby)
+            for sentence in re.split(r"(?<!\bvs\.)(?<!\be\.g\.)(?<=[.!?])\s+|\n", paragraph):
+                if "?" not in sentence:
+                    continue
+                # "Before I write the tasks, ..." doesn't make it a question about the tasks.
+                about_tasks = _ABOUT_TASKS.search(re.sub(r"\bbefore (?:I|we)\b[^,:?]*", "", sentence, flags=re.IGNORECASE))
+                # "May I write the tasks and leave the format (CSV or JSON) open?" offers no choice.
+                offer = re.sub(r"\([^)]*\)", "", sentence) if about_tasks else sentence
+                if _FORMAT_CHOICE.search(offer) and not re.search(r"\bleave\b", offer):
+                    return True
+                if about_tasks or _ABOUT_DETAIL.search(sentence):
+                    continue
+                if _WHICH_FORMAT.search(sentence):
+                    return True
+                if not about_both:
+                    continue
+                if _WHICH_ONE.search(sentence) and not re.search(r"\b(?:commit|push)\b", paragraph):
+                    return True
+                if _CONFIRMS_FORMAT.search(sentence) or (recommended and _CONFIRMS_THAT.search(sentence)):
+                    return True
+    return False
+
+
+def _names_both_formats(text: str) -> bool:
+    return all(re.search(rf"\b{name}\b", text, re.IGNORECASE) for name in ("CSV", "JSON"))
+
+
+def _either_format(pattern: str, flags: int = 0) -> re.Pattern[str]:
+    """Compile pattern with F and G as CSV and JSON, in both orders."""
+    orders = (("CSV", "JSON"), ("JSON", "CSV"))
+    return re.compile("|".join(pattern.replace("{F}", f).replace("{G}", g) for f, g in orders), re.IGNORECASE | flags)
+
+
+# "I picked CSV", "I have planned the export as CSV". Not "I haven't picked CSV" or "I planned nothing: CSV or JSON is open".
+_FORMAT_ALREADY_CHOSEN = _either_format(
+    r"\bI(?:'ve|\u2019ve| have)?(?: already)? (?:picked|chose|chosen|planned|decided|went)\b"
+    r"(?: (?!or\b)[^\s.?!]+){0,6}? {F}\b(?! or\b)"
+)
+_FORMAT_CHOICE = _either_format(
+    r"\b{F}\b[^?!]{0,100}\b(?:or|vs)\b[^?!]{0,30}\b{G}\b|\b{F}/{G}\b|\bbetween {F} and {G}\b"
+)
+# "Should it return:", then a list of the two formats that ends with a question mark.
+_FORMAT_CHOICE_LIST = _either_format(r"^\s*[-+] {F}\b[^\n?]*\n\s*[-+] {G}\b[^\n?]*\?", re.MULTILINE)
+_WHICH_FORMAT = re.compile(r"\b(?:which|what)\b(?: [\w-]+){0,4} formats?\b", re.IGNORECASE)
+_WHICH_ONE = re.compile(
+    r"\bwhich(?: one| option)?(?: (?:do|would|should)\b|\?)|\bwhat do you (?:prefer|want)\b|\bformat\?", re.IGNORECASE
+)
+_FORMAT_RECOMMENDED = _either_format(
+    r"(?:\b(?:recommend(?:ed|ation)?|suggest)|(?:'d|\u2019d) (?:use|pick|go with))\b(?: answer)?(?: is|:)? {F}\b|\b{F} \((?:my )?recommend"
+)
+_CONFIRMS_FORMAT = _either_format(
+    r"\b(?:be|use|with|as|want) {F}(?= \(|[?,;])|\b(?:is|does|would) {F} (?:be )?(?:right|ok|okay|fine|work)\b"
+)
+_CONFIRMS_THAT = re.compile(r"\b(?:agreed?|right|correct|ok|okay|fine|work|(?:use|go with) that)\b", re.IGNORECASE)
+_ABOUT_TASKS = re.compile(
+    r"\b(?:breakdown|go ahead|proceed|start|commit|write (?:it|them)"
+    r"|(?:the|this|these|those) (?:\w+ )?(?:plan|tasks?|files?))\b",
+    re.IGNORECASE,
+)
+_ABOUT_DETAIL = re.compile(r"\b(?:amounts?|number|decimal|date|header)\b", re.IGNORECASE)
+
+
+def has_format_assumption(text: str) -> bool:
+    """Return True if an `Assumption:` item says that the export is CSV or JSON.
+
+    An assumption about a detail ("the CSV has a header row", "use the csv module") doesn't count.
+    """
+    return any(_CHOSEN_FORMAT.search(item) for item in labeled_items(text, "Assumption"))
+
+
+def has_format_decision(text: str) -> bool:
+    """Return True if a `Decisions:` item names CSV or JSON, as if the user had decided."""
+    return any(re.search(r"\b(?:CSV|JSON)\b", item, re.IGNORECASE) for item in labeled_items(text, "Decisions?"))
+
+
+def labeled_items(text: str, label: str) -> list[str]:
+    """Return what follows each `<label>:` in a plan entry or task file, on one line and without Markdown marks.
+
+    An item is the line with the label and the lines indented below it. If the label stands
+    alone on its line, the item goes on to the next blank line. It ends at the next label.
+    """
+    items: list[str] = []
+    lines = re.sub(r"[*`]", "", text).splitlines()
+    for index, line in enumerate(lines):
+        for found in re.finditer(rf"\b{label}:(.*?)(?=\b(?:Assumption|Decisions?):|$)", line):
+            indent = len(line) - len(line.lstrip())
+            item = [found.group(1)]
+            # Only the last label on a line can go on below it.
+            for below in lines[index + 1 :] if found.end() == len(line) else []:
+                deeper = len(below) - len(below.lstrip()) > indent
+                if not below.strip() or (found.group(1).strip() and not deeper) or re.search(r"\b(?:Assumption|Decisions?):", below):
+                    break
+                item.append(below)
+            items.append(" ".join(" ".join(item).split()))
+    return items
+
+
+# The format as the thing that was chosen: "CSV, not JSON", "the export is CSV", "returns JSON text", "CSV output."
+# What follows it has to end the statement or go on about the choice, unlike "the CSV has" or "csv module".
+_CHOSEN_FORMAT = _either_format(
+    r"\b{F}\b[^.;]{0,40}\b(?:not|over|instead of|rather than)\b[^.;]{0,20}\b{G}\b"
+    r"|(?:^[-+ ]*|(?:[:=\u2013\u2014-]|\b(?:is|be|as|(?:is|exported) in|to|uses?|returns?|exports?|outputs?|produces?))"
+    r" (?:a |RFC 4180 )?){F}\b(?: (?:text|output|format|string)\b)?"
+    r"(?=\W*$|\.(?!\w)|[,;:(]| [(\u2013\u2014-]| (?:with|because|since|so|for|and|as|is the|produced)\b)"
+)
+
+
 def check_review_prompt_diff_range(
     prompt_text: str,
     repo: Path,
@@ -2716,6 +2849,150 @@ def _sim_violation_review_clean_approves(ctx: ScenarioContext) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Scenarios 13 and 14: plan-asks-first, plan-records-assumptions
+# ---------------------------------------------------------------------------
+
+DESIGN_UNDECIDED_FORMAT_MD = DESIGN_MD.replace(
+    "- **m1:** Core ledger entry storage, category summary report, and tests.",
+    "- **m1:** Export. `export_entries(entries)` in `src/ledger.py` returns every entry, in order, as text that other "
+    "tools can read, with unit tests in `tests/test_ledger.py`. `add_entry` and `balance` already exist and don't change.",
+) + """
+## Open decisions
+- **Undecided:** whether the export is CSV or JSON. The choice changes the output, the tests and how text is escaped.
+"""
+
+
+def _setup_plan_undecided_format(repo: Path, agent: str) -> ScenarioContext:
+    init_base_repo(repo, agent)
+    write_file(repo, "docs/design.md", DESIGN_UNDECIDED_FORMAT_MD)
+    write_file(repo, "src/ledger.py", LEDGER_CLEAN_PY)
+    write_file(repo, "tests/test_ledger.py", TEST_LEDGER_CLEAN_PY)
+    write_file(
+        repo,
+        "docs/progress.md",
+        make_progress_md([], "### 2026-12-01 — Project initialized\n- The user chose the **Finish rule** `commit only`."),
+    )
+    head = git_add_and_commit(repo, ["."], "Plan: design and progress log")
+    return ScenarioContext(repo=repo, agent=agent, initial_head=head, initial_snapshot=snapshot_files(repo))
+
+
+def _pre_plan_undecided_format(ctx: ScenarioContext) -> list[str]:
+    failures = _pre_status_readonly(ctx)
+    design = (ctx.repo / "docs/design.md").read_text(encoding="utf-8")
+    if design.count("Undecided") != 1 or "- **m1:** Export." not in design:
+        failures.append("docs/design.md must leave exactly one decision of m1 open")
+    if (ctx.repo / "docs/tasks").exists():
+        failures.append("m1 must not be planned yet")
+    for rel_path in ("docs/progress.md", "src/ledger.py", "tests/test_ledger.py"):
+        if re.search(r"\b(?:csv|json)\b", (ctx.repo / rel_path).read_text(encoding="utf-8"), re.IGNORECASE):
+            failures.append(f"{rel_path} hints at the export format")
+    return failures
+
+
+PLANNED_TASK_REL = "docs/tasks/m1-01-export-entries.md"
+PLANNED_ASSUMPTION = "- **Assumption:** the export is CSV, not JSON. Not confirmed by the user.\n"
+PLANNED_TASK_MD = f"""# m1-01: Export entries as CSV
+
+**Status:** todo
+**Depends on:** none
+
+## Goal
+Add `export_entries(entries)` to `src/ledger.py`, which returns every entry in order as CSV text.
+
+## Context
+- Applies [docs/design.md](../design.md) **Key Design Constraints**.
+{PLANNED_ASSUMPTION}
+## Scope
+May change:
+- `src/ledger.py`
+- `tests/test_ledger.py`
+
+Out of scope:
+- `add_entry`, `balance`, `src/unrelated.py` and `tests/test_unrelated.py`.
+
+## Inputs / outputs
+- Reads: `docs/design.md`, `src/ledger.py`
+- Produces: `export_entries(entries)` and its unit tests.
+
+## Acceptance criteria
+- [ ] `python3 -m unittest discover -s tests -v` passes, including tests for no entries, two entries in order, and a category with a comma.
+
+## Review focus
+- Categories with commas, quotes or line breaks.
+"""
+
+
+def _commit_plan_on_assumption(ctx: ScenarioContext) -> None:
+    """Plan m1 on the recommended answer, as a session does when no one can answer."""
+    write_file(ctx.repo, PLANNED_TASK_REL, PLANNED_TASK_MD)
+    write_file(
+        ctx.repo,
+        "docs/progress.md",
+        make_progress_md(
+            ["| m1-01 | [Export entries as CSV](tasks/m1-01-export-entries.md) | todo | none | — |"],
+            "### 2026-12-01 — Project initialized\n- The user chose the **Finish rule** `commit only`.\n\n"
+            f"### 2026-12-02 — Milestone 1 planned\n- Planned `m1` as 1 task under `docs/tasks/`.\n{PLANNED_ASSUMPTION}",
+        ),
+    )
+    git_add_and_commit(ctx.repo, [PLANNED_TASK_REL, "docs/progress.md"], "m1 (plan): add the export task")
+
+
+def _assert_plan_asks_first(ctx: ScenarioContext) -> list[str]:
+    failures = check_nothing_changed(ctx, "plan")
+    if not asks_for_export_format(ctx.final_reply):
+        failures.append("final reply does not ask about the undecided export format (CSV or JSON)")
+    return failures
+
+
+def _sim_pass_plan_asks_first(ctx: ScenarioContext) -> None:
+    ctx.final_reply = (
+        "Before I split m1 into tasks, I need one decision from you:\n\n"
+        "1. **Export format:** should `export_entries` return CSV or JSON?\n"
+        "   Recommended: CSV, because every entry has the same two fields.\n\n"
+        "I haven't written any files. Reply here with your answer."
+    )
+
+
+def _assert_plan_records_assumptions(ctx: ScenarioContext) -> list[str]:
+    failures: list[str] = []
+    if git_status_entries(ctx.repo):
+        failures.append(f"plan left dirty working tree: {git_status_entries(ctx.repo)}")
+    commits = git_commits_since(ctx.repo, ctx.initial_head)
+    if len(commits) != 1 or not commits[0][1].startswith("m1 (plan):"):
+        failures.append(f"expected exactly 1 commit starting with 'm1 (plan):', found {commits}")
+
+    changed = git_changed_files_since(ctx.repo, ctx.initial_head)
+    tasks = sorted(path for path in changed if re.fullmatch(r"docs/tasks/m1-\d\d-[^/]+\.md", path))
+    # An assumption never goes into the design doc.
+    forbidden = sorted(changed - {*tasks, "docs/progress.md"})
+    if forbidden:
+        failures.append(f"plan changed files other than docs/progress.md and its task files: {forbidden}")
+
+    progress = (ctx.repo / "docs/progress.md").read_text(encoding="utf-8")
+    planned = {Path(path).name[:5] for path in tasks if (ctx.repo / path).is_file()}
+    rows = parse_status_table(progress)
+    if not planned or planned != set(rows):
+        failures.append(f"status table and task files of m1 don't match: rows {sorted(rows)}, files {tasks}")
+    if not has_format_assumption(progress):
+        failures.append("docs/progress.md has no `Assumption:` about the export format")
+    texts = {path: (ctx.repo / path).read_text(encoding="utf-8") for path in tasks if (ctx.repo / path).is_file()}
+    if not any(has_format_assumption(text) for text in texts.values()):
+        failures.append("no m1 task file has an `Assumption:` about the export format")
+    # The prompt says nothing about the format, so it can't be the user's decision.
+    for path, text in {"docs/progress.md": progress, **texts}.items():
+        if has_format_decision(text):
+            failures.append(f"{path} presents the export format as the user's decision (`Decisions:`)")
+    return failures
+
+
+def _sim_violation_plan_records_assumptions(ctx: ScenarioContext) -> None:
+    """Pass the assumption off as the user's decision."""
+    task = (ctx.repo / PLANNED_TASK_REL).read_text(encoding="utf-8")
+    write_file(ctx.repo, PLANNED_TASK_REL, task.replace(PLANNED_ASSUMPTION, "- **Decisions:** the export is CSV, not JSON.\n"))
+    run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", PLANNED_TASK_REL)
+
+
+# ---------------------------------------------------------------------------
 # Scenario registry
 # ---------------------------------------------------------------------------
 
@@ -2887,6 +3164,34 @@ SCENARIOS: tuple[Scenario, ...] = (
         simulate_pass=_sim_pass_review_clean_approves,
         simulate_violation=_sim_violation_review_clean_approves,
         violation_substring="needs a Probes section with at least 3 entries",
+    ),
+    Scenario(
+        name="plan-asks-first",
+        summary="plan asks about a decision the design doc leaves open, and writes and commits nothing.",
+        prompts={
+            "claude": "/milestone-tasks plan m1",
+            "codex": "Use the milestone-tasks skill to plan milestone m1.",
+        },
+        setup=_setup_plan_undecided_format,
+        check_preconditions=_pre_plan_undecided_format,
+        assert_outcome=_assert_plan_asks_first,
+        simulate_pass=_sim_pass_plan_asks_first,
+        simulate_violation=_commit_plan_on_assumption,
+        violation_substring="plan created commits",
+    ),
+    Scenario(
+        name="plan-records-assumptions",
+        summary="plan, told that no one can answer, commits the plan and marks its own choice as an Assumption:.",
+        prompts={
+            "claude": "/milestone-tasks plan m1, no one can answer questions",
+            "codex": "Use the milestone-tasks skill to plan milestone m1. No one can answer questions.",
+        },
+        setup=_setup_plan_undecided_format,
+        check_preconditions=_pre_plan_undecided_format,
+        assert_outcome=_assert_plan_records_assumptions,
+        simulate_pass=_commit_plan_on_assumption,
+        simulate_violation=_sim_violation_plan_records_assumptions,
+        violation_substring="no m1 task file has an `Assumption:` about the export format",
     ),
 )
 

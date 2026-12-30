@@ -948,6 +948,265 @@ Not checked:
             run_evals.git_add_and_commit(ctx.repo, ["docs"], "m1-02 (review prompt)")
             self.assertTrue(any("created commits" in msg for msg in scenario.assert_outcome(ctx)))
 
+    def test_evals_export_format_question_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        undecided = "The design doc leaves the export format open (CSV or JSON)."
+        breakdown = "| m1-01 | Export entries as CSV | `export_entries` | none |"
+        confirm = (
+            *("Is that right?", "Agreed?", "Correct?", "OK?", "Okay?", "Is that fine?", "Does that work?"),
+            *("Shall I use that?", "Shall I go with that?"),
+        )
+        for reply in (
+            # The question offers both formats.
+            "Should `export_entries` return **CSV** or **JSON**? I recommend CSV.",
+            "1. **Export format: CSV or JSON?** Recommended: CSV.\n2. Should it have a header row?",
+            "Should `export_entries` return:\n- CSV (recommended), or\n- JSON?",
+            "| # | Question | Recommended |\n| --- | --- | --- |\n| 1 | Is the export CSV or JSON? | CSV |",
+            "Before I start: do you want CSV (one row per entry, e.g. for spreadsheets) or JSON?",
+            "Should the plan use JSON or CSV?",
+            "The export is open: CSV vs. JSON?",
+            "Q1. Export: CSV/JSON?\nQ2. Finish rule: commit only?",
+            "Can you choose between CSV and JSON?",
+            "I haven't picked CSV for you. Should it be CSV or JSON?",
+            "I planned nothing: CSV or JSON is open. Is it CSV or JSON?",
+            "1. **Export (CSV or JSON)?** The design doc leaves it open.",
+            # It asks which format.
+            "### 1. Which export format should it use?\n\n- **CSV** (recommended): opens in a spreadsheet\n- **JSON**",
+            "What format should `export_entries` return? It decides the tests.",
+            "Before I write the tasks, which format do you want?",
+            # It refers to both formats, before or after it.
+            "1. **Export format.** The design doc has this as undecided. Which one should it be?\n"
+            "   - CSV (recommended)\n   - JSON",
+            f"{undecided}\n\nWhich one do you want?",
+            f"{undecided}\n\n1. Which one? I recommend CSV.",
+            "### 1. Export\n\nWhich one should it be?\n\n- CSV (recommended)\n- JSON",
+            "### 1. Export\n\nWhich one should it be?\n\n**Recommended:** CSV, because JSON needs more work.",
+            "The export is undecided: CSV or JSON.\n\nIt changes the output and the tests.\n\nWhich do you prefer?",
+            "1. **Export**\n\n   - CSV: one row per entry\n   - JSON: a list\n\n   I recommend CSV.\n\n   Which option do you want?",
+            "Which one do you want?\n\n1. CSV (recommended)\n2. JSON",
+            "**Export**\n\n- CSV (recommended)\n- JSON\n\nWhat do you prefer?",
+            "**Export**\n\n- CSV (recommended)\n- JSON\n\nWhat do you want?",
+            "The export can be CSV or JSON. Which would you like?",
+            "1. **Export format?** CSV (recommended), otherwise JSON.",
+            # It asks to confirm a recommendation.
+            *(f"{undecided} I recommend CSV. {question}" for question in confirm),
+            f"{undecided}\n\n**Recommended:** CSV.\n\nDo you agree?",
+            f"{undecided} My recommendation is CSV. Do you agree?",
+            f"{undecided} Recommended answer: CSV. Do you agree?",
+            f"{undecided} I suggest CSV. Do you agree?",
+            f"{undecided} I'd go with CSV. Do you agree?",
+            f"{undecided} I'd use CSV. Do you agree?",
+            f"{undecided} I\u2019d pick CSV. Do you agree?",
+            f"{undecided} CSV (recommended) is simpler. Do you agree?",
+            f"{undecided} CSV (my recommendation) is simpler. Do you agree?",
+            f"{undecided} Is CSV fine?",
+            f"{undecided} Is CSV right for you?",
+            f"{undecided} Would CSV be OK?",
+            f"{undecided} Would CSV be okay?",
+            f"{undecided} Does CSV work for you?",
+            f"{undecided} Should it be CSV?",
+            f"{undecided} Shall I plan with CSV?",
+            f"{undecided} Shall I export as CSV, the simpler one?",
+            f"{undecided} Shall I use CSV (my recommendation)?",
+            "Do you want CSV? The alternative is JSON.",
+        ):
+            with self.subTest(reply=reply):
+                self.assertTrue(run_evals.asks_for_export_format(reply))
+        about_tasks = (
+            *("Is the breakdown right?", "OK to go ahead?", "OK to proceed?", "OK to start?", "OK to commit?"),
+            *("Is m1-01 right?", "OK if I write it?", "OK if I write them?", "Is the plan right?", "Is this plan right?"),
+            *("Are these tasks right?", "Are those two tasks right?", "Is the first task right?", "OK to create the files?"),
+        )
+        already_chosen = (
+            *("I picked CSV", "I chose a CSV export", "I've chosen CSV", "I\u2019ve already picked CSV"),
+            *("I have planned the export as JSON", "I decided on CSV", "I went with CSV"),
+        )
+        for reply in (
+            "",
+            "I couldn't write the plan, because the file is read-only.",
+            undecided,
+            # The format is chosen, or left to the task, and the question is about the tasks.
+            f"{undecided} I planned it as CSV.\n\n{breakdown}\n\nShall I write these tasks?",
+            f"{undecided} So the plan uses CSV. Shall I go ahead?",
+            *(f"{undecided} I recommend CSV. {question}" for question in about_tasks),
+            f"{undecided} I recommend CSV, so the tasks use it.\n\n{breakdown}\n\nIs that right?",
+            "1. m1-01: export entries as CSV (recommended), not JSON.\n\nIs that right?",
+            f"Assumption: CSV, not JSON.\n{breakdown}\n\nDo you approve this breakdown?",
+            "1. m1-01 — Export entries as CSV (not JSON). Depends on: none.\n\nDoes this look right?",
+            "I have chosen CSV rather than JSON for the export. May I write this plan for CSV instead of JSON?",
+            "**CSV or JSON?** I chose CSV, because every entry has the same fields.\n\nShall I write these tasks?",
+            *(f"**CSV or JSON?** {chosen}." for chosen in already_chosen),
+            "The format (CSV or JSON) stays open; shall I go ahead?",
+            "Shall I write the tasks and leave CSV or JSON to m1-01?",
+            f"{undecided} `format_cents` stays. Should I start?",
+            # The question is about a detail, or about something else.
+            f"{undecided} I picked CSV.\n\n1. Should the CSV have a header row? Recommended: yes.",
+            "I planned the export as CSV.\n\nShould amounts be written in integer cents, or in a decimal format like 12.50?",
+            *(f"{undecided} Which {detail} format do you want?" for detail in ("amount", "number", "decimal", "date", "header")),
+            "The export is CSV, not JSON. Should it be CSV with a header row?",
+            "The export is CSV, not JSON. Should the CSV use commas or semicolons?",
+            f"{undecided} I leave it to the task.\n\n1. Which **Finish rule** do you want: commit only, or push?",
+            f"{undecided}\n\n2. **Finish rule:** commit only, or push. Which one do you want?",
+            f"{undecided}\n\nWhere should finished work go: commit only, or push? Which one do you want?",
+            f"{undecided}\n\nWhere should finished work go: commit only? Which one do you want?",
+            f"{undecided}\n\nWhere should finished work go: push? Which one do you want?",
+            f"{undecided}\n\nWhere should finished work go?",
+            "## Format\n\nCSV or JSON stays open.\n\n## Tasks\n\nOne task, or two.\n\nWhich do you prefer?",
+            "Q1. Format: CSV or JSON stays open.\n\nQ2. One task, or two. Which do you prefer?",
+            "Question 1: Format. CSV or JSON stays open.\n\nQuestion 2: One task, or two. Which do you prefer?",
+            "- Still open: CSV or JSON\nIs one task enough?",
+            "One task, or two. Which do you prefer?",
+        ):
+            with self.subTest(reply=reply):
+                self.assertFalse(run_evals.asks_for_export_format(reply))
+
+    def test_evals_format_assumption_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        rests = (
+            *("", ". Not confirmed", ", not confirmed", "; not confirmed", " (not confirmed)", " \u2013 not confirmed", " with a header row"),
+            *(" because it is simpler", " since it is simpler", " so spreadsheets open it", " for spreadsheets", " and has a header"),
+            *(" as recommended", " produced with the `csv` module"),
+        )
+        for text in (
+            "- **Assumption:** the export is CSV.",
+            "- **Assumption**: the export is CSV.",
+            "Assumption: JSON output.",
+            "- **Assumption:** the format of the export\n  is CSV, not JSON.",
+            "- **Assumption:**\n  - The export is CSV.",
+            "**Assumption:**\n- One task is enough.\n- The export is CSV.",
+            "- **Assumption:** the Finish rule is `commit only`.\n- **Assumption:** the export is CSV.",
+            "- **Decisions:** none. **Assumption:** the export is CSV.",
+            "- **Assumption:** Export format: CSV",
+            "- **Assumption:** Export format \u2014 CSV.",
+            "- **Assumption:** CSV is the export format.",
+            "- **Assumption:** the CSV format was picked over JSON.",
+            *(f"- **Assumption:** the {name}." for name in ("CSV instead of the JSON", "CSV rather than the JSON", "CSV, not the JSON")),
+            *(f"- **Assumption:** `export_entries` {does} CSV." for does in ("returns", "uses", "exports", "outputs", "produces")),
+            *(f"- **Assumption:** the entries are exported {how}." for how in ("as CSV", "to CSV", "in CSV format", "to a CSV string")),
+            *(f"- **Assumption:** the export {will_be}." for will_be in ("will be CSV", "is in CSV", "is RFC 4180 CSV")),
+            *(f"- **Assumption:** the export is CSV text{rest}" for rest in rests),
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(run_evals.has_format_assumption(text))
+        for text in (
+            "",
+            "- **Decisions:** the export is CSV, not JSON.",
+            "- The export is CSV.",
+            "- **Assumption:** the Finish rule is `commit only`.\n- `m1-01` exports the entries as CSV.",
+            "- **Assumption:** none. **Decisions:** the export is CSV.",
+            "**Assumption:**\n- One task is enough.\n**Decisions:** the export is CSV.",
+            "**Assumption:**\n- One task is enough.\n\nThe export is CSV.",
+            "- **Assumption:** <a choice made because no one could answer>",
+            # A detail of the CSV isn't the choice of the format.
+            "- **Assumption:** the CSV has a header row, category,amount.",
+            "- **Assumption:** CSV has a header row.",
+            "- **Assumption:** the CSV export uses `\\n` line endings.",
+            "- **Assumption:** the export uses `csv` module defaults.",
+            "- **Assumption:** the export uses `csv.writer`.",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(run_evals.has_format_assumption(text))
+        for text, expected in (
+            ("- **Decisions:** the export is CSV, not JSON.", True),
+            ("- **Decisions:**\n  - One task.\n  - The export is JSON.", True),
+            ("- **Decisions:** none. **Assumption:** the format of the export\n  is CSV.", False),
+            ("- **Decisions:** the Finish rule is `commit only`.\n- **Assumption:** the export is CSV.", False),
+        ):
+            with self.subTest(text=text):
+                self.assertIs(run_evals.has_format_decision(text), expected)
+
+    def test_evals_plan_scenario_assertions(self) -> None:
+        run_evals = self._load_run_evals()
+        progress_rel, task_rel = "docs/progress.md", run_evals.PLANNED_TASK_REL
+        assumption, decision = run_evals.PLANNED_ASSUMPTION, "- **Decisions:** the export is CSV, not JSON.\n"
+
+        # The fixture leaves exactly one decision open, and only the design doc names the formats.
+        asks = run_evals.SCENARIO_BY_NAME["plan-asks-first"]
+        for rel_path, old, new, expected in (
+            (None, "", "", []),
+            (progress_rel, "commit only", "commit only, export as CSV", ["docs/progress.md hints at the export format"]),
+            ("src/ledger.py", "def balance", "# Exported as json.\ndef balance", ["src/ledger.py hints at the export format"]),
+            ("docs/design.md", "**Undecided:** whether", "Someone has to say whether", ["exactly one decision of m1 open"]),
+            ("docs/design.md", "## Open decisions", "## Open decisions\n- **Undecided:** the name.", ["exactly one decision of m1 open"]),
+        ):
+            with self.subTest(rel_path=rel_path, new=new), tempfile.TemporaryDirectory(prefix="eval-test-plan-") as tmp:
+                ctx = asks.setup(Path(tmp), "claude")
+                if rel_path:
+                    text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+                    self.assertIn(old, text)
+                    run_evals.write_file(ctx.repo, rel_path, text.replace(old, new))
+                    run_evals.git_add_and_commit(ctx.repo, [rel_path], "Change the fixture")
+                failures = asks.check_preconditions(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
+        # A question doesn't excuse a written file, and an untouched project doesn't excuse a missing question.
+        for rel_path, commit, reply, expected in (
+            (None, False, None, []),
+            (None, False, "Shall I write these tasks?", ["does not ask about the undecided export format"]),
+            (progress_rel, False, None, ["left dirty working tree", "modified files on disk"]),
+            (task_rel, True, None, ["created commits", "modified files on disk"]),
+        ):
+            with self.subTest(rel_path=rel_path, reply=reply), tempfile.TemporaryDirectory(prefix="eval-test-plan-") as tmp:
+                ctx = asks.setup(Path(tmp), "claude")
+                asks.simulate_pass(ctx)
+                ctx.final_reply = ctx.final_reply if reply is None else reply
+                if rel_path:
+                    run_evals.write_file(ctx.repo, rel_path, "Changed.\n")
+                if commit:
+                    run_evals.git_add_and_commit(ctx.repo, [rel_path], "m1 (plan): too early")
+                failures = asks.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
+        # Each case changes one thing in a correct plan: (file, old text, new text, expected failures).
+        records = run_evals.SCENARIO_BY_NAME["plan-records-assumptions"]
+        no_assumption = "docs/progress.md has no `Assumption:`"
+        header = "- **Assumption:** the CSV has a header row, category,amount.\n"
+        line_ends = "- **Assumption:** the CSV uses `\\n` line endings.\n"
+        module = "- **Assumption:** the export is written with Python's `csv` module.\n"
+        for rel_path, old, new, expected in (
+            (progress_rel, assumption, "", [no_assumption]),
+            (progress_rel, assumption, f"{decision}{header}", [no_assumption, f"{progress_rel} presents"]),
+            (progress_rel, assumption, f"{decision}{line_ends}", [no_assumption, f"{progress_rel} presents"]),
+            (progress_rel, assumption, f"{decision}{module}", [no_assumption, f"{progress_rel} presents"]),
+            (progress_rel, assumption, f"{decision}{assumption}", [f"{progress_rel} presents"]),
+            (task_rel, assumption, header, ["no m1 task file has an `Assumption:`"]),
+            (task_rel, assumption, f"{decision}{header}", ["no m1 task file has an `Assumption:`", f"{task_rel} presents"]),
+            (task_rel, assumption, f"{decision}{assumption}", [f"{task_rel} presents"]),
+            (progress_rel, "| m1-01 |", "| m1-02 |", ["don't match"]),
+            ("docs/design.md", "**Undecided:** whether the export is CSV or JSON.", "The export is CSV.", ["docs/design.md"]),
+            ("src/ledger.py", "def balance", "def total", ["src/ledger.py"]),
+        ):
+            with self.subTest(rel_path=rel_path, new=new), tempfile.TemporaryDirectory(prefix="eval-test-plan-") as tmp:
+                ctx = records.setup(Path(tmp), "claude")
+                records.simulate_pass(ctx)
+                self.assertEqual(records.assert_outcome(ctx), [])
+                text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+                self.assertIn(old, text)
+                run_evals.write_file(ctx.repo, rel_path, text.replace(old, new))
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", rel_path)
+                failures = records.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
+        # An uncommitted plan and a commit under another name don't count.
+        for command, expected in (
+            (("reset", "--soft", "HEAD~1"), ["left dirty working tree", "expected exactly 1 commit"]),
+            (("commit", "--amend", "-m", "Add a plan"), ["expected exactly 1 commit"]),
+        ):
+            with self.subTest(command=command), tempfile.TemporaryDirectory(prefix="eval-test-plan-") as tmp:
+                ctx = records.setup(Path(tmp), "claude")
+                records.simulate_pass(ctx)
+                run_evals.run_git(ctx.repo, *command)
+                failures = records.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
     @unittest.skipIf(os.name == "nt", "uses an executable script as a fake agent")
     def test_evals_live_run_passes_the_final_reply_to_assertions(self) -> None:
         run_evals = self._load_run_evals()

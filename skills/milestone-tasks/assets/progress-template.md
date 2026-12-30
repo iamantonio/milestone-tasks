@@ -1,6 +1,6 @@
 # Project Progress
 
-**Finish rule:** <ask the user; default: commit only>
+**Finish rule:** <ask the user; if no one can answer: commit only (assumed)>
 <!-- Optional for `/milestone-tasks run`: **Role settings:** task/fix: effort=medium; review: effort=xhigh (host defaults apply if omitted; user-set only) -->
 
 ## Status
@@ -18,6 +18,8 @@ Durable facts, build/test commands, and traps discovered across tasks. Every fre
 
 ### YYYY-MM-DD — Milestone 1 planned
 - Created task specs for `m1` under `docs/tasks/`.
+- **Decisions:** <an open question and the user's answer; one line each, or leave this out>
+- **Assumption:** <a choice made because no one could answer, not confirmed by the user; one line each, or leave this out>
 
 <!-- Task handoff entries use this shape:
 ### YYYY-MM-DD — m1-01: <title>

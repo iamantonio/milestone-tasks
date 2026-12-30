@@ -16,6 +16,13 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-06 | Harden validate.py + unit tests | done | m1-04 | fixes applied |
 | m1-07 | v1.2.0 release prep (owner publishes) | done | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | fixes applied |
 | m2-01 | [Run a whole milestone with one command](tasks/m2-01-run-a-milestone.md) | done | m1-07 | fixes applied |
+| m3-01 | [Align review verdicts with progress status and reclaim SKILL.md headroom](tasks/m3-01-verdict-alignment-and-skill-headroom.md) | todo | none | — |
+| m3-02 | [Archive finished milestones and prune stale gotchas](tasks/m3-02-milestone-archive-and-gotcha-pruning.md) | todo | m3-01 | — |
+| m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | todo | m3-02 | — |
+| m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | todo | m3-03 | — |
+| m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | todo | m3-04 | — |
+| m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | todo | m3-05 | — |
+| m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | todo | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | — |
 
 ## Codebase Patterns & Gotchas
 - [Effort shadow mode](../README.md#effort-shadow-mode) is advisory during Mode 6. Keep its records outside tracked files. Use task and review state for resumption. See the [historical comparison](effort-benchmark.md) before revisiting automatic selection.
@@ -314,3 +321,14 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - Review of the pull request found that the hand-off dropped limits the user had set. It now passes them on word for word, and they win over the Finish rule. Trial: a Claude Code session that first wrote a README, in a project whose rule is to push, handed over a review with "don't push anything today"; the review was committed and nothing was pushed.
 - `python3 scripts/validate.py` passed with 51 Markdown files. `python3 -m unittest discover -s tests` passed 58 tests.
 - The manifests and skill identify 1.7.0. Tagging and publishing remain separate owner actions.
+
+### 2026-12-29 — Milestone 3 planned
+- Split `m3` into 7 dependency-ordered tasks (`m3-01` through `m3-07`) under `docs/tasks/`, targeting `v1.8.0`:
+  - `m3-01`: align 3-way review verdicts with `Review` status and trim `SKILL.md` under 7,000 bytes for headroom.
+  - `m3-02`: archive completed milestone logs (`docs/archive/m<N>-progress.md`) and prune stale **Codebase Patterns & Gotchas** at milestone boundaries (dogfooded on `m1`).
+  - `m3-03`: zero-context milestone plan review (`/milestone-tasks review m<N>`) before task execution.
+  - `m3-04`: brownfield repo onboarding in `init` and explicit support for small 1-3 task milestones in `plan`.
+  - `m3-05`: replace per-task effort shadow logging with opt-in per-role model/effort routing (acting on `docs/effort-benchmark.md`) and harden PR-per-task branch resets in `run.md`.
+  - `m3-06`: zero-dependency local behavioral eval suite (`evals/run_evals.py` with `--dry-run`) plus `U+2028`/`U+2029` Unicode hygiene in `scripts/validate.py`.
+  - `m3-07`: `v1.8.0` release prep (owner publishes).
+- Existing **Finish rule** (`open a pull request per task, and merge it when its review is settled and checks pass (tags and releases need the owner)`) stays in effect.

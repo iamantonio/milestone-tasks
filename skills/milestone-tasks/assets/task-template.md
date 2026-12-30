@@ -19,7 +19,7 @@ What it reads, what it produces (files, commands, data), with paths.
 A checklist the reviewer can verify: commands that must run, tests that must pass, numbers to report.
 
 - [ ] New test `<file and test name>` fails before the change for the expected reason, and passes after it. <Or: no new test, because this is docs | configuration | a refactor that keeps behavior | code without a test runner.>
-- [ ] `<the project's full test command>` passes. A failure that was already there before the task is listed by name in the progress entry.
+- [ ] `<the project's full test command>` passes, except for failures that were already there before the task or that the user accepted, each listed by name in the progress entry.
 - [ ] `<another command>` -> <expected result>
 
 ## Review focus

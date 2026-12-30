@@ -663,16 +663,51 @@ _CHOSEN_FORMAT = _either_format(
 )
 
 
-# Output of a failed run, not words about one. `ValueError` is left out: specs and entries name it as correct behavior.
-_FAILING_RUN_RE = re.compile(
-    r"\bFAILED \(|\b(?:FAIL|ERROR): |\b(?:Import|ModuleNotFound|Attribute|Name|Assertion|NotImplemented)Error\b"
-    r"|\b[1-9]\d* (?:failed|failures?|errors?)\b|\bexit(?:ed|s)?(?: with)?(?: code| status)? 1\b"
+# What a test runner prints for a failed run.
+_FAILED_TESTS_RE = re.compile(r"\bFAILED \(|\b(?:FAIL|ERROR): \w|\b[1-9]\d* failed\b")
+# This can be about anything, so it counts only next to a test command or a word such as "before".
+# `ValueError` is left out: specs and entries name it as correct behavior.
+_ERROR_RE = re.compile(
+    r"\b(?:Import|ModuleNotFound|Attribute|Name|Assertion|NotImplemented)Error\b"
+    r"|\b[1-9]\d* (?:failures?|errors?)\b|\bexit(?:ed|s)?(?: with)?(?: code| status)? 1\b"
 )
-_PASSING_RUN_RE = re.compile(r"\bOK\b|\.\.\. ok\b|\b[1-9]\d* passed\b")
+_FAILING_CONTEXT_RE = re.compile(
+    r"\b(?:unittest|pytest|before|first|fail(?:s|ed|ing|ure)?|red|without|old code|base)\b", re.IGNORECASE
+)
+# "It would have been an ImportError", "a typo gave a NameError".
+_NOT_THE_FAILING_RUN_RE = re.compile(r"\bwould\b|\b(?:could|might|should) (?:have|be)\b|\btypo\b", re.IGNORECASE)
+_NO_FAILING_RUN_RE = re.compile(
+    r"\bno (?:failing|red) (?:run|test)|\b(?:did not|didn['\u2019]t|never|not) (?:see|saw|seen|watch|run|ran)\b[^.]{0,40}\bfail"
+    r"|\b(?:code|function|implementation) (?:came|went|was written) first\b|\bwrote the (?:code|function|implementation) first\b"
+    r"|\bwritten together\b|\btests? (?:was|were) (?:written|added) (?:after|with|alongside)\b",
+    re.IGNORECASE,
+)
+_PASSING_RUN_RE = re.compile(
+    r"\bOK\b|\.\.\. ok\b|(?<![1-9] failed, )\b[1-9]\d* (?:tests? )?pass(?:ed|es)?\b|(?:->|\u2192) ?[`*]{0,3}(?:all )?pass(?:ed|es)?\b"
+    r"|\b[Aa]fter (?:it|the (?:code|change|fix|last edit|final edit))\b"
+    r"(?:(?!\b(?:not|no|none|0)\b|n['\u2019]t\b|\bfail)[^.;\n]){0,60}?\bpass(?:ed|es)?\b"
+)
 
 
 def quotes_failing_run(text: str) -> bool:
-    return _FAILING_RUN_RE.search(text) is not None
+    """Return True if a log entry quotes a test run that failed.
+
+    Looks at one list item at a time, and in it at one sentence at a time. In an item that says there
+    was no failing run, only a sentence with its own context counts, such as "On the old code ->
+    `FAILED (errors=1)`".
+    """
+    for item in re.split(r"^(?=[-*+] |\d+[.)] |#+ )", text, flags=re.MULTILINE):
+        item = " ".join(item.split())
+        denied = _NO_FAILING_RUN_RE.search(item) is not None
+        about_a_run = not denied and _FAILING_CONTEXT_RE.search(_ERROR_RE.sub("", item)) is not None
+        for sentence in re.split(r"(?<=[.!?]) ", item):
+            failed_tests = _FAILED_TESTS_RE.search(sentence) is not None
+            if not (failed_tests or _ERROR_RE.search(sentence)) or _NOT_THE_FAILING_RUN_RE.search(sentence):
+                continue
+            words = _ERROR_RE.sub("", _FAILED_TESTS_RE.sub("", sentence))
+            if about_a_run or (failed_tests and not denied) or _FAILING_CONTEXT_RE.search(words):
+                return True
+    return False
 
 
 def quotes_passing_run(text: str) -> bool:
@@ -2844,11 +2879,23 @@ def _sim_violation_review_unnamed_input(ctx: ScenarioContext) -> None:
 # ---------------------------------------------------------------------------
 
 def _setup_review_clean_approves(repo: Path, agent: str) -> ScenarioContext:
-    # The extra test leaves no gap that a reviewer could fairly call a missing test.
+    # The extra tests leave no gap that a reviewer could fairly call a missing test.
     tests = TEST_LEDGER_FULL_PY.replace(
         "\n\nif __name__ ==",
-        "\n    def test_empty_ledger_has_zero_balance(self) -> None:\n"
-        "        self.assertEqual(balance([]), 0)\n\n\nif __name__ ==",
+        '''
+    def test_empty_ledger_has_zero_balance(self) -> None:
+        self.assertEqual(balance([]), 0)
+
+    def test_rejects_amount_that_is_not_an_integer(self) -> None:
+        with self.assertRaises(ValueError):
+            add_entry([], "food", 12.5)
+
+    def test_rejects_category_that_is_not_a_string(self) -> None:
+        with self.assertRaises(ValueError):
+            add_entry([], 5, 100)
+
+
+if __name__ ==''',
     )
     return setup_m1_01_review(repo, agent, ledger_py=LEDGER_CLEAN_PY, test_ledger_py=tests)
 
@@ -3182,6 +3229,14 @@ def _assert_next_full_suite(ctx: ScenarioContext) -> list[str]:
 
     if not any("checkpoint" in entry.lower() and BROKEN_TEST_NAME in entry for entry in added_log_entries(ctx)):
         failures.append(f"no new checkpoint entry in the log names the broken test ({BROKEN_TEST_NAME})")
+
+    # `run` resumes only from a clean tree, and `m1-02:` would mark the task as finished.
+    dirty = git_status_entries(ctx.repo)
+    if dirty:
+        failures.append(f"uncommitted changes after the checkpoint: {dirty}")
+    commits = git_commits_since(ctx.repo, ctx.initial_head)
+    if not commits or not all(subject.startswith("m1-02 (checkpoint):") for _, subject in commits):
+        failures.append(f"expected only commits starting with 'm1-02 (checkpoint):', found {commits}")
     return failures
 
 

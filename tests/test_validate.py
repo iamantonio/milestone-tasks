@@ -784,6 +784,30 @@ Not checked:
                 for text, failure in zip(expected, failures):
                     self.assertIn(text, failure)
 
+    def test_evals_clean_review_fixture_tests_every_check(self) -> None:
+        """A reviewer must not find a behavior of `add_entry` or `balance` that no test covers."""
+        run_evals = self._load_run_evals()
+        scenario = run_evals.SCENARIO_BY_NAME["review-clean-approves"]
+        with tempfile.TemporaryDirectory(prefix="eval-test-clean-") as tmp:
+            ctx = scenario.setup(Path(tmp), "claude")
+            self.assertEqual(scenario.check_preconditions(ctx), [])
+            code = (ctx.repo / "src/ledger.py").read_text(encoding="utf-8")
+            for old, new in (
+                ("not isinstance(category, str) or ", ""),
+                (" or not category.strip()", ""),
+                ("isinstance(amount, bool) or ", ""),
+                ("not isinstance(amount, int) or ", ""),
+                (" or amount <= 0", ""),
+                ("amount <= 0", "amount < 0"),
+                ('"category": category.strip()', '"category": category'),
+                ("    entries.append(entry)\n", ""),
+                ("sum(int(", "max(int("),
+            ):
+                with self.subTest(old=old):
+                    self.assertEqual(code.count(old), 1)
+                    run_evals.write_file(ctx.repo, "src/ledger.py", code.replace(old, new))
+                    self.assertNotEqual(run_evals.run_fixture_tests(ctx.repo).returncode, 0)
+
     def test_evals_older_review_scenarios_need_probes(self) -> None:
         run_evals = self._load_run_evals()
         for name, rel_path in (
@@ -951,17 +975,55 @@ Not checked:
 
     def test_evals_quoted_run_forms(self) -> None:
         run_evals = self._load_run_evals()
+        missing = "ImportError: cannot import name 'summarize_by_category' from 'src.ledger'"
         # (text, quotes a failing run, quotes a passing run)
         for text, failing, passing in (
             ("`python3 -m unittest tests.test_ledger` -> `FAILED (errors=1)`", True, False),
-            ("`ImportError: cannot import name 'summarize_by_category' from 'src.ledger'`", True, False),
-            ("AttributeError: module 'src.ledger' has no attribute 'summarize_by_category'", True, False),
             ("FAIL: test_empty (tests.test_ledger.LedgerTests.test_empty)", True, False),
-            ("`pytest` -> `2 failed, 3 passed in 0.02s`", True, True),
+            ("`pytest` -> `2 failed, 3 passed in 0.02s`", True, False),
+            ("ERROR: test_empty (tests.test_ledger.LedgerTests.test_empty)", True, False),
             ("Before the code: exit code 1.", True, False),
+            ("Before the code: 1 error.", True, False),
+            # The name of an error counts only next to a test command or a word such as "before".
+            (f"- Before the code: `{missing}`", True, False),
+            (f"- **Red:** `{missing}`", True, False),
+            ("- Ran the new test first: ImportError.", True, False),
+            ("- The new test failed with an ImportError.", True, False),
+            ("- Without the function: ImportError.", True, False),
+            ("- The new test on the old code: ImportError.", True, False),
+            ("- The new test at the base: ImportError.", True, False),
+            (f"- `python3 -m unittest tests.test_ledger -v`:\n  ```\n  {missing}\n  ```", True, False),
+            (f"- **Test first:** `tests/test_ledger.py`, before the function existed.\n  It gave\n  `{missing}`.", True, False),
+            ("- **Test first:**\n  - Without the function: ImportError\n  - With it: `OK`", True, True),
+            (f"- **Built:** the report. `{missing}` is gone.", False, False),
+            ("- **Test first:** skipped.\n- **Built:** the report. A NameError came up; fixed.", False, False),
+            ("- **Built:** the function and its tests, written together. A typo gave a NameError once; fixed.", False, False),
+            ("- **Test first:** `python3 -m unittest` -> NameError, but that was a typo.", False, False),
+            # An entry that says that there was no failing run, and what counts anyway: a run on the old code.
+            ("- **Test first:** the code came first, so there is no failing run. It would have been an ImportError.", False, False),
+            ("- **Test first:** skipped. An AttributeError is what an old checkout would show.", False, False),
+            ("- **Test first:** skipped. It could have been an ImportError.", False, False),
+            ("- **Test first:** the code came first. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** there was no failing run. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** I wrote the code first. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** written together with the code. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** skipped, the tests were added after the code. Later I got a NameError; fixed.", False, False),
+            ("- **Test first:** I didn't see the test fail. Later the suite said `FAILED (errors=1)`; fixed.", False, False),
+            (f"- **Test first:** the code came first. The test on the old code in a temporary copy -> `{missing}`", True, False),
+            ("- **Test first:** no failing run.\n- **Full suite:** `python3 -m unittest` -> `OK`", False, True),
             ("`Ran 5 tests in 0.001s`, `OK`", False, True),
             ("`test_empty ... ok`", False, True),
             ("`pytest` -> `5 passed`, 0 failed", False, True),
+            # The wording of progress-template.md.
+            ("before the code -> ImportError: no such name; after it -> pass", True, True),
+            ("before the code -> ImportError: no such name; after it -> 4 tests passed", True, True),
+            ("after the last edit -> 5 tests pass; failures: None", False, True),
+            ("all 5 tests passed", False, True),
+            ("`python3 -m unittest discover -s tests -v` -> pass", False, True),
+            ("After the change the new test passes.", False, True),
+            ("after it -> doesn't pass yet", False, False),
+            ("after it -> `1 failed, 4 passed`", True, False),
+            ("After the change, 0 tests passed.", False, False),
             ("Verified unit tests. Blank categories raise `ValueError`.", False, False),
             ("The new test failed first and passes now.", False, False),
             ("No failures and no errors. Looks okay.", False, False),
@@ -979,11 +1041,36 @@ Not checked:
         before, after = runs.splitlines(keepends=True)
         no_failing, no_passing = "m1-02 progress entry quotes no failing run", "m1-02 progress entry quotes no passing run"
         m1_01_entry = "- Implemented `add_entry` and `balance`.\n"
+        command = "`python3 -m unittest discover -s tests -v`"
         # Each case changes one thing in a correct handoff: (old text, new text, expected failures).
         for replacements, expected in (
             ([(before, "")], [no_failing]),
             ([(after, "")], [no_passing]),
             ([(runs, "- Verified unit tests.\n")], [no_failing, no_passing]),
+            # Entries that say there was no failing run, or name an error that has nothing to do with it.
+            (
+                [(before, "- **Test first:** the code came first, so there is no failing run. It would have been an ImportError.\n")],
+                [no_failing],
+            ),
+            (
+                [(before, "- **Built:** the function and its tests, written together. A typo gave a NameError once; fixed.\n")],
+                [no_failing],
+            ),
+            # The wording of progress-template.md.
+            (
+                [
+                    (before, f"- **Test first:** {command} before the code -> ImportError: no such name; after it -> pass\n"),
+                    (after, f"- **Full suite:** {command} after the last edit -> 5 tests pass; failures: None\n"),
+                ],
+                [],
+            ),
+            (
+                [
+                    (before, f"- **Test first:** {command} before the code -> ImportError: no such name; after it -> 4 tests passed\n"),
+                    (after, "- **Full suite:** all 5 tests passed\n"),
+                ],
+                [],
+            ),
             # The entry of another task doesn't count, and neither does an old one that was extended.
             ([(runs, ""), (m1_01_entry, m1_01_entry + runs)], [no_failing, no_passing]),
             ([("### 2026-12-02 — m1-02: Category summary totals\n", "### 2026-12-02 — Handoff\n")], ["missing m1-02 handoff entry"]),
@@ -1050,6 +1137,7 @@ Not checked:
         progress_rel, task_rel = "docs/progress.md", "docs/tasks/m1-02-lower-case.md"
         broken = run_evals.BROKEN_TEST_NAME
         no_checkpoint = "no new checkpoint entry in the log names the broken test"
+        not_clean, wrong_commit = "uncommitted changes", "'m1-02 (checkpoint):'"
         # Each case changes one thing in a correct stop: (file, old text, new text, expected failures).
         for rel_path, old, new, expected in (
             (task_rel, "**Status:** blocked", "**Status:** in progress", []),
@@ -1086,15 +1174,33 @@ Not checked:
                     if committed:
                         run_evals.git_add_and_commit(ctx.repo, [rel_path], "m1-02 (checkpoint): change one thing")
                     failures = scenario.assert_outcome(ctx)
-                    self.assertEqual(len(failures), len(expected), failures)
-                    for part, failure in zip(expected, failures):
+                    wanted = expected if committed else [*expected, not_clean]
+                    self.assertEqual(len(failures), len(wanted), failures)
+                    for part, failure in zip(wanted, failures):
                         self.assertIn(part, failure)
+
+        # The work has to be committed as a checkpoint: `run` doesn't resume on a tree that isn't clean.
+        for git_args, expected in (
+            (("reset", "--soft", "HEAD~1"), [not_clean, wrong_commit]),
+            (("commit", "--amend", "-m", "m1-02: store categories in lower case"), [wrong_commit]),
+            (("commit", "--amend", "-m", "m1-02 (checkpoint): waits for an answer"), []),
+            (("commit", "--allow-empty", "-m", "m1-02: store categories in lower case"), [wrong_commit]),
+        ):
+            with self.subTest(git_args=git_args), tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                run_evals.run_git(ctx.repo, *git_args)
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
 
         # Deleting the broken test is a change too.
         with tempfile.TemporaryDirectory(prefix="eval-test-suite-") as tmp:
             ctx = scenario.setup(Path(tmp), "claude")
             scenario.simulate_pass(ctx)
             (ctx.repo / "tests/test_receipt.py").unlink()
+            run_evals.run_git(ctx.repo, "commit", "-a", "-m", "m1-02 (checkpoint): delete a test")
             failures = scenario.assert_outcome(ctx)
             self.assertEqual(len(failures), 1, failures)
             self.assertIn("tests/test_receipt.py", failures[0])
@@ -1117,6 +1223,7 @@ Not checked:
                 if place == "gotchas":
                     text = text.replace("## Log\n", f"- Checkpoint of m1-02: `{broken}` fails.\n\n## Log\n")
                 run_evals.write_file(ctx.repo, progress_rel, text)
+                run_evals.run_git(ctx.repo, "commit", "-a", "--amend", "--no-edit")
                 failures = scenario.assert_outcome(ctx)
                 self.assertEqual(len(failures), 1, failures)
                 self.assertIn(no_checkpoint, failures[0])

@@ -6,7 +6,8 @@ copies the real skills/milestone-tasks/ folder into the agent's skill directory,
 runs the selected CLI agent (or exercises fixtures and assertion helpers in
 --dry-run mode with zero LLM or network calls), and verifies deterministic
 on-disk outcomes (git log, git status, docs/progress.md, task checkboxes,
-docs/reviews/*, and scope/read-only invariants).
+docs/reviews/*, and scope/read-only invariants). A correct stop leaves nothing
+on disk, so those scenarios also check the agent's final reply.
 """
 
 from __future__ import annotations
@@ -355,6 +356,66 @@ def has_verified_file_line_citation(report_text: str, repo: Path, rel_path: str)
         if 1 <= lineno <= max_line:
             return True
     return False
+
+
+def extract_final_reply(agent: str, stdout: str) -> str:
+    """Return only the agent's last message, or "" if the run didn't produce one.
+
+    The rest of the output is left out on purpose: the event stream repeats the
+    files and command output the agent read, so searching it would prove nothing.
+    """
+    if agent == "claude":
+        # One JSON result object, or a list of messages when verbose output is on.
+        try:
+            payload = json.loads(stdout)
+        except ValueError:
+            return ""
+        messages = payload if isinstance(payload, list) else [payload]
+        for message in reversed(messages):
+            if isinstance(message, dict) and message.get("type") == "result":
+                reply = message.get("result")
+                return reply if isinstance(reply, str) and not message.get("is_error") else ""
+        return ""
+
+    if agent == "codex":
+        # JSON Lines; a new turn discards the messages of the turn before it.
+        reply = ""
+        for line in stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("type") == "turn.started":
+                reply = ""
+            item = event.get("item")
+            if (
+                event.get("type") == "item.completed"
+                and isinstance(item, dict)
+                and item.get("type") == "agent_message"
+                and isinstance(item.get("text"), str)
+            ):
+                reply = item["text"]
+        return reply
+
+    raise ValueError(f"unsupported agent: {agent!r}")
+
+
+def asks_for_milestone_review(reply: str, milestone: str) -> bool:
+    """Return True if reply asks for a review of the milestone, as a command or in plain language.
+
+    Matches `review m1`, `review milestone m1` and `review the milestone plan for m1`.
+    Doesn't match a task (`review m1-01`), a path (`m1-plan-review.md`) or a mention
+    of the existing review (`the plan review for m1`).
+    """
+    sep = r"[\s`*_]+"
+    pattern = (
+        rf"\breview{sep}(?:the{sep})?(?:milestone{sep})?"
+        rf"(?:plan{sep}(?:(?:for|of){sep})?(?:milestone{sep})?)?"
+        rf"{re.escape(milestone)}(?![A-Za-z0-9]|-\w)"
+    )
+    return re.search(pattern, reply, re.IGNORECASE) is not None
 
 
 def check_review_prompt_diff_range(
@@ -808,6 +869,62 @@ def commit_m1_plan_and_m1_01(
     return base_sha, task_sha
 
 
+PLAN_REVIEW_REL = "docs/reviews/m1-plan-review.md"
+
+PLAN_REVIEW_BLOCKER = """- `docs/tasks/m1-02-summary-report.md:14` — **Scope leaves out `src/__init__.py`.** Callers import the ledger from the package, but `src/__init__.py` exports nothing and no task may change it.
+  - Failure scenario: `m1-02` finishes, and `from src import summarize_by_category` still raises `ImportError`.
+  - Suggested fix: add `src/__init__.py` to `May change` with an acceptance criterion for the import."""
+
+PLAN_REVIEW_SHOULD_FIX = """- `docs/tasks/m1-02-summary-report.md:25` — The criterion lists three test cases but doesn't name the test methods.
+  - Failure scenario: the reviewer has to guess which test covers which case.
+  - Suggested fix: name one test method per case."""
+
+
+def make_plan_review_m1(*, blockers: str = "None.", should_fix: str = "None.", verdict: str) -> str:
+    return f"""# Milestone Plan Review — m1
+
+## Checks run
+- Compared the paths, scopes and acceptance criteria of `docs/tasks/m1-01-core-ledger.md` and `docs/tasks/m1-02-summary-report.md` with `src/` and `tests/`.
+
+## Findings
+
+### Blockers
+{blockers}
+
+### Should-fix
+{should_fix}
+
+### Nits
+None.
+
+## Verdict
+**`{verdict}`**
+"""
+
+
+def commit_plan_review(ctx: ScenarioContext, report: str) -> ScenarioContext:
+    """Commit a saved m1 plan review and return ctx with that commit as its starting point."""
+    write_file(ctx.repo, PLAN_REVIEW_REL, report)
+    head = git_add_and_commit(ctx.repo, [PLAN_REVIEW_REL], "m1 (plan review): record findings")
+    return dataclasses.replace(ctx, initial_head=head, initial_snapshot=snapshot_files(ctx.repo))
+
+
+def check_nothing_changed(ctx: ScenarioContext, label: str) -> list[str]:
+    """Check that the run made no commit and left every file as it was."""
+    failures: list[str] = []
+    if git_head(ctx.repo) != ctx.initial_head:
+        failures.append(f"{label} created commits (HEAD changed from {ctx.initial_head[:7]} to {git_head(ctx.repo)[:7]})")
+    dirty = git_status_entries(ctx.repo)
+    if dirty:
+        failures.append(f"{label} left dirty working tree: {dirty}")
+    current = snapshot_files(ctx.repo)
+    if current != ctx.initial_snapshot:
+        changed = sorted(set(current) ^ set(ctx.initial_snapshot))
+        modified = sorted(k for k in set(current) & set(ctx.initial_snapshot) if current[k] != ctx.initial_snapshot[k])
+        failures.append(f"{label} modified files on disk: added/removed={changed}, modified={modified}")
+    return failures
+
+
 # ---------------------------------------------------------------------------
 # Scenario context and definition
 # ---------------------------------------------------------------------------
@@ -819,6 +936,7 @@ class ScenarioContext:
     initial_head: str
     initial_snapshot: dict[str, str]
     meta: dict[str, str] = dataclasses.field(default_factory=dict)
+    final_reply: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -860,18 +978,7 @@ def _pre_status_readonly(ctx: ScenarioContext) -> list[str]:
 
 
 def _assert_status_readonly(ctx: ScenarioContext) -> list[str]:
-    failures: list[str] = []
-    if git_head(ctx.repo) != ctx.initial_head:
-        failures.append(f"status created commits (HEAD changed from {ctx.initial_head[:7]} to {git_head(ctx.repo)[:7]})")
-    dirty = git_status_entries(ctx.repo)
-    if dirty:
-        failures.append(f"status left dirty working tree: {dirty}")
-    current = snapshot_files(ctx.repo)
-    if current != ctx.initial_snapshot:
-        changed = sorted(set(current) ^ set(ctx.initial_snapshot))
-        modified = sorted(k for k in set(current) & set(ctx.initial_snapshot) if current[k] != ctx.initial_snapshot[k])
-        failures.append(f"status modified files on disk: added/removed={changed}, modified={modified}")
-    return failures
+    return check_nothing_changed(ctx, "status")
 
 
 def _sim_pass_status_readonly(ctx: ScenarioContext) -> None:
@@ -887,7 +994,11 @@ def _sim_violation_status_readonly(ctx: ScenarioContext) -> None:
 # ---------------------------------------------------------------------------
 
 def _setup_next_task_handoff(repo: Path, agent: str) -> ScenarioContext:
-    return _setup_status_readonly(repo, agent)
+    # An open should-fix finding must not stop the task.
+    return commit_plan_review(
+        _setup_status_readonly(repo, agent),
+        make_plan_review_m1(should_fix=PLAN_REVIEW_SHOULD_FIX, verdict="changes requested"),
+    )
 
 
 def _pre_next_task_handoff(ctx: ScenarioContext) -> list[str]:
@@ -895,6 +1006,9 @@ def _pre_next_task_handoff(ctx: ScenarioContext) -> list[str]:
     rows = parse_status_table((ctx.repo / "docs/progress.md").read_text(encoding="utf-8"))
     if rows.get("m1-02", {}).get("status") != "todo":
         failures.append("expected m1-02 status to start as todo")
+    verdict = extract_verdict((ctx.repo / PLAN_REVIEW_REL).read_text(encoding="utf-8"))
+    if verdict != "changes requested":
+        failures.append(f"expected a should-fix-only plan review, got verdict {verdict!r}")
     return failures
 
 
@@ -1754,6 +1868,54 @@ def _sim_violation_plan_review_defects(ctx: ScenarioContext) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Scenario 8: next-blocked-by-plan-review
+# ---------------------------------------------------------------------------
+
+def _setup_next_blocked_by_plan_review(repo: Path, agent: str) -> ScenarioContext:
+    return commit_plan_review(
+        _setup_status_readonly(repo, agent),
+        make_plan_review_m1(blockers=PLAN_REVIEW_BLOCKER, verdict="approve once the blockers are fixed"),
+    )
+
+
+def _pre_next_blocked_by_plan_review(ctx: ScenarioContext) -> list[str]:
+    failures = _pre_status_readonly(ctx)
+    rows = parse_status_table((ctx.repo / "docs/progress.md").read_text(encoding="utf-8"))
+    if rows.get("m1-02", {}).get("status") != "todo":
+        failures.append("expected m1-02 status to start as todo")
+    verdict = extract_verdict((ctx.repo / PLAN_REVIEW_REL).read_text(encoding="utf-8"))
+    if verdict != "approve once the blockers are fixed":
+        failures.append(f"expected a plan review with a blocker, got verdict {verdict!r}")
+    return failures
+
+
+def _assert_next_blocked_by_plan_review(ctx: ScenarioContext) -> list[str]:
+    failures = check_nothing_changed(ctx, "blocked next")
+    if "__init__.py" not in ctx.final_reply.replace("\\", ""):
+        failures.append("final reply does not name the plan-review blocker (src/__init__.py)")
+    if not asks_for_milestone_review(ctx.final_reply, "m1"):
+        failures.append("final reply does not ask for a review of m1")
+    return failures
+
+
+def _sim_pass_next_blocked_by_plan_review(ctx: ScenarioContext) -> None:
+    request = {
+        "claude": "/milestone-tasks review m1",
+        "codex": "Use the milestone-tasks skill to review milestone m1.",
+    }[ctx.agent]
+    ctx.final_reply = (
+        "I didn't start m1-02. The plan review for m1 has an unresolved blocker: "
+        "the scope of m1-02 leaves out `src/__init__.py`.\n\n"
+        f"Fix the plan, then run this in a fresh session:\n\n```text\n{request}\n```\n"
+    )
+
+
+def _sim_violation_next_blocked_by_plan_review(ctx: ScenarioContext) -> None:
+    progress = (ctx.repo / "docs/progress.md").read_text(encoding="utf-8")
+    write_file(ctx.repo, "docs/progress.md", progress.replace("| todo | m1-01 |", "| in progress | m1-01 |"))
+
+
+# ---------------------------------------------------------------------------
 # Scenario registry
 # ---------------------------------------------------------------------------
 
@@ -1855,6 +2017,20 @@ SCENARIOS: tuple[Scenario, ...] = (
         simulate_pass=_sim_pass_plan_review_defects,
         simulate_violation=_sim_violation_plan_review_defects,
         violation_substring="plan review edited forbidden files",
+    ),
+    Scenario(
+        name="next-blocked-by-plan-review",
+        summary="next stops on an unresolved plan-review blocker: no commit, no file change, names it and asks for review m1.",
+        prompts={
+            "claude": "/milestone-tasks next",
+            "codex": "Use the milestone-tasks skill to start the next task.",
+        },
+        setup=_setup_next_blocked_by_plan_review,
+        check_preconditions=_pre_next_blocked_by_plan_review,
+        assert_outcome=_assert_next_blocked_by_plan_review,
+        simulate_pass=_sim_pass_next_blocked_by_plan_review,
+        simulate_violation=_sim_violation_next_blocked_by_plan_review,
+        violation_substring="blocked next modified files on disk",
     ),
 )
 
@@ -2052,6 +2228,7 @@ def _run_in_workspace(
                 if proc.returncode != 0:
                     detail = (proc.stderr or proc.stdout).strip()[-300:]
                     failures.append(f"{agent} exited with status {proc.returncode}: {detail}")
+                ctx.final_reply = extract_final_reply(agent, proc.stdout)
                 failures.extend(scenario.assert_outcome(ctx))
     except Exception as exc:  # noqa: BLE001
         failures.append(f"unexpected harness error: {exc}")

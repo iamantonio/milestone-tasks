@@ -23,7 +23,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | done | m3-04 | approved |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
-| m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | todo | none | — |
+| m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | pending |
 | m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | todo | m4-01 | — |
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | todo | m4-02 | — |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
@@ -48,7 +48,8 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 - At milestone closeout (when the last review settles), archive that milestone's detailed dated entries to `docs/archive/m<N>-progress.md` (updating relative links), link it from the milestone summary in `docs/progress.md`, keep active milestone entries in `docs/progress.md`, and prune stale gotchas (aim for <= 20 concise bullets).
 - Mode 3 routes milestone ids (`m<N>`, no `-<NN>` task suffix, or explicit plan-review requests) to `references/plan-review.md` (writing `docs/reviews/m<N>-plan-review.md`, read-only on code/specs), while task ids (`m<N>-<NN>`) and bare `review` (sole task with Review `pending`) route to `write-review-prompt.md` / `run-review.md`.
 - Mode 0 (`init`) handles both greenfield and brownfield repos (read-only inspection of `README`, manifests, CI, and `AGENTS.md`/`CLAUDE.md` first, seeding **Codebase Patterns & Gotchas** with verified facts without running uninspected scripts); Mode 1 (`plan`) supports 1–3 tasks for focused milestones alongside 4–10 for larger ones while keeping single-session, one-sitting reviewability.
-- Behavior changes to `SKILL.md` can be tested with `python3 evals/run_evals.py --dry-run` (fixture/assertion self-check, zero LLM calls) and locally against real CLIs via `python3 evals/run_evals.py --agent claude` (copies the skill to a temp repo's `.claude/skills/`) or `--agent codex` (`.agents/skills/`); judge by `git log` and the files, not the reply.
+- Behavior changes to `SKILL.md` can be tested with `python3 evals/run_evals.py --dry-run` (fixture/assertion self-check, zero LLM calls) and locally against real CLIs via `python3 evals/run_evals.py --agent claude` (copies the skill to a temp repo's `.claude/skills/`) or `--agent codex` (`.agents/skills/`); judge by `git log` and the files, not the reply. The one exception is a correct stop, which leaves nothing on disk: those scenarios also check `ctx.final_reply`, the agent's last message only.
+- An unresolved plan-review `blocker` stops `run`, `next` and `<task id>` while a task of the milestone isn't `done`. The definition of "unresolved" is repeated word for word in `run.md`, `task.md`, `status.md` and `plan-review.md`, because a mode never opens another mode's file: change all four together.
 
 ## Log
 
@@ -165,3 +166,27 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - **Nit 4 (`m4-05`, D5):** an unattended `plan` still stops when a review or fix of the previous milestone is due, unless the request says to go on.
   - **Nit 5 (`m4-03`):** the task stays whole and names a good checkpoint. A smaller task before it would touch most of the same files twice.
 - **Not confirmed by the user:** the new choices in D1, D3 and D5 are planning defaults, like the rest. These edits haven't had an independent review.
+
+### 2026-12-30 — m4-01: Stop `run` and `next` on unresolved plan-review blockers
+- **Base:** d7e7a2e
+- **Built:** `run`, `next` and `<task id>` now read a saved plan review before they change anything, and stop on an unresolved `blocker` (D1 in [m4-design.md](m4-design.md#d1-a-plan-review-blocker-stops-work-a-should-fix-doesnt)). They name it, print the `review m<N>` request and say how to clear it. If the user accepts every unresolved blocker, the session records the dated entry and commits it on its own.
+  - `task.md` extends step 2, so its step numbers didn't change. `run.md` has a new step 2 in **Before starting**, ahead of the step that can commit leftover review prompts; the old steps 2 and 3 are now 3 and 4, and nothing else points at them.
+  - `status.md` and `plan-review.md` use the same definition of "unresolved". `status` leaves out the plan review of a milestone whose tasks are all `done`.
+  - The evals can check the agent's last message (`extract_final_reply`, `ctx.final_reply`). The new scenario `next-blocked-by-plan-review` uses it, and `next-task-handoff` now contains a plan review with an open should-fix.
+- **Choices the spec left open:**
+  - If the user accepts only some of the unresolved blockers, the session stops and records nothing, because a stop must not change files.
+  - `run` records an acceptance right before the first subagent starts, on the branch that subagent starts from. Any earlier, and a resumed pull-request run could commit it to a branch that is already merged.
+  - Under a pull request per task, `next` and `<task id>` commit the acceptance on the task's branch.
+- **Files changed:** `skills/milestone-tasks/references/` (`run.md`, `task.md`, `plan-review.md`, `status.md`), `evals/run_evals.py`, `evals/README.md`, `tests/test_validate.py`, `README.md`, `docs/tasks/m4-01-plan-review-gate.md`, `docs/progress.md`.
+- **Acceptance:**
+  - Mode files (criteria 1 to 5): `grep -cF` for the shared definition -> `1` in each of `run.md`, `task.md`, `status.md` and `plan-review.md`. Each required statement was then found in `run.md` and `task.md` with `grep -c`, and the eight starting states in the task's review focus were followed through both files by hand.
+  - Final reply (criterion 6): `test_evals_final_reply_is_only_the_last_message` and `test_evals_live_run_passes_the_final_reply_to_assertions` -> `ok`. The second runs the live path with a script standing in for `claude` and `codex`. Codex's event names come from its source; Claude's two JSON shapes were seen by running the CLI against an unreachable address, with no model call.
+  - Scenario, reply forms and fixture (criteria 7 to 9): `test_evals_next_blocked_by_plan_review_assertions` and `test_evals_milestone_review_request_forms` -> `ok`; `python3 evals/run_evals.py --dry-run` -> `8/8 passed`, also with `--agent codex`.
+  - The new tests fail when the code is broken on purpose: reply not passed on, whole output passed on, task ids accepted, an older turn's reply kept.
+  - Checks (criterion 10): `python3 scripts/validate.py` -> `Validation passed (85 markdown files checked).`; `python3 -m unittest discover -s tests -v` -> `Ran 72 tests`, `OK`; the dry run as above. All exit 0.
+  - Live eval (criterion 11): `[unverified]`. `python3 evals/run_evals.py --agent claude --scenario next-blocked-by-plan-review --scenario next-task-handoff` makes paid model calls, which the user hasn't approved for this run.
+- **Discoveries for next tasks:**
+  - `m4-05` can check a reply by setting `ctx.final_reply` in `simulate_pass`. `check_nothing_changed(ctx, label)` covers "no commit, no file change", and `commit_plan_review` adds a plan review to a fixture.
+  - `asks_for_milestone_review` ignores mentions such as "the plan review for m1", because a reply that only reports the review isn't asking for a new one.
+  - `m4-03` changes what `review m<N>` means once all tasks are `done`. The check here is skipped in that state, so the two don't meet.
+- **Open items:** no agent has followed the new instructions yet, because the live eval wasn't run. Like plan commits, an acceptance that `run` commits to a local target branch makes `git pull --ff-only` fail if the task's pull request is then squash-merged; the run stops and reports it.

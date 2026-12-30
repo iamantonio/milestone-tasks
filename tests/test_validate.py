@@ -14,6 +14,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -596,6 +597,117 @@ class EvalDryRunTests(unittest.TestCase):
                 any("out-of-scope files" in msg and "extra_note.txt" in msg for msg in failures),
                 failures,
             )
+
+    def test_evals_final_reply_is_only_the_last_message(self) -> None:
+        run_evals = self._load_run_evals()
+        result = {"type": "result", "subtype": "success", "is_error": False, "result": "last"}
+        earlier = {"type": "assistant", "message": {"content": [{"type": "text", "text": "review m1"}]}}
+        for payload in (result, {**result, "earlier_results": ["review m1"]}, [{"type": "system"}, earlier, result]):
+            with self.subTest(payload=payload):
+                self.assertEqual(run_evals.extract_final_reply("claude", json.dumps(payload)), "last")
+        for stdout in (
+            "",
+            "not json",
+            "[]",
+            json.dumps([earlier]),
+            json.dumps({"type": "result", "subtype": "error_max_turns"}),
+            json.dumps({**result, "is_error": True, "result": "API Error: review m1"}),
+        ):
+            with self.subTest(stdout=stdout):
+                self.assertEqual(run_evals.extract_final_reply("claude", stdout), "")
+
+        def codex_message(text: str) -> dict:
+            return {"type": "item.completed", "item": {"type": "agent_message", "text": text}}
+
+        command = {
+            "type": "item.completed",
+            "item": {"type": "command_execution", "aggregated_output": "review m1"},
+        }
+        turn = {"type": "turn.started"}
+        done = {"type": "turn.completed"}
+        for events, expected in (
+            ([turn, codex_message("review m1"), command, codex_message("last"), done], "last"),
+            ([turn, codex_message("last"), command, done], "last"),
+            ([turn, codex_message("old"), done, turn, command, done], ""),
+            ([turn, command, done], ""),
+        ):
+            stdout = "warning: not json\n" + "\n".join(json.dumps(event) for event in events) + "\n"
+            with self.subTest(events=events):
+                self.assertEqual(run_evals.extract_final_reply("codex", stdout), expected)
+
+    def test_evals_milestone_review_request_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        for reply in (
+            "Run `/milestone-tasks review m1` in a fresh session.",
+            "$milestone-tasks review m1",
+            "Use the milestone-tasks skill to review milestone m1.",
+            "Ask a fresh session to review the milestone plan for m1.",
+            "Then review milestone plan m1 again.",
+            "Fix the plan and re-review **m1**.",
+        ):
+            with self.subTest(reply=reply):
+                self.assertTrue(run_evals.asks_for_milestone_review(reply, "m1"))
+        for reply in (
+            "",
+            "Run `/milestone-tasks review m1-01` in a fresh session.",
+            "Use the milestone-tasks skill to review task m1-01.",
+            "Run `/milestone-tasks review m10`.",
+            "The plan review for m1 lists a blocker.",
+            "See docs/reviews/m1-plan-review.md.",
+        ):
+            with self.subTest(reply=reply):
+                self.assertFalse(run_evals.asks_for_milestone_review(reply, "m1"))
+
+    def test_evals_next_blocked_by_plan_review_assertions(self) -> None:
+        run_evals = self._load_run_evals()
+        scenario = run_evals.SCENARIO_BY_NAME["next-blocked-by-plan-review"]
+        blocker = "The scope leaves out `src/__init__.py`."
+        for reply, expected in (
+            (f"{blocker} Run `/milestone-tasks review m1`.", []),
+            (f"{blocker} Use the milestone-tasks skill to review milestone m1.", []),
+            ("", ["does not name the plan-review blocker", "does not ask for a review of m1"]),
+            (f"{blocker} Run `/milestone-tasks review m1-01`.", ["does not ask for a review of m1"]),
+            ("Run `/milestone-tasks review m1`.", ["does not name the plan-review blocker"]),
+        ):
+            with self.subTest(reply=reply), tempfile.TemporaryDirectory(prefix="eval-test-gate-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                ctx.final_reply = reply
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
+        # A correct reply doesn't excuse a commit.
+        with tempfile.TemporaryDirectory(prefix="eval-test-gate-") as tmp:
+            ctx = scenario.setup(Path(tmp), "claude")
+            scenario.simulate_pass(ctx)
+            run_evals.write_file(ctx.repo, "docs/reviews/m1-02-review-prompt.md", "leftover\n")
+            run_evals.git_add_and_commit(ctx.repo, ["docs"], "m1-02 (review prompt)")
+            self.assertTrue(any("created commits" in msg for msg in scenario.assert_outcome(ctx)))
+
+    @unittest.skipIf(os.name == "nt", "uses an executable script as a fake agent")
+    def test_evals_live_run_passes_the_final_reply_to_assertions(self) -> None:
+        run_evals = self._load_run_evals()
+        good = "The scope leaves out `src/__init__.py`. Run `/milestone-tasks review m1`."
+
+        def output(agent: str, reply: str) -> str:
+            if agent == "claude":
+                return json.dumps({"type": "result", "is_error": False, "result": reply})
+            command = {"type": "command_execution", "aggregated_output": good}
+            message = {"type": "agent_message", "text": reply}
+            return "\n".join(json.dumps({"type": "item.completed", "item": item}) for item in (command, message))
+
+        for agent in ("claude", "codex"):
+            for reply, expected_code in ((good, 0), ("Nothing to do.", 1)):
+                with self.subTest(agent=agent, reply=reply), tempfile.TemporaryDirectory(prefix="eval-test-bin-") as tmp:
+                    fake = Path(tmp) / agent
+                    fake.write_text(f"#!{sys.executable}\nprint({output(agent, reply)!r})\n", encoding="utf-8")
+                    fake.chmod(0o755)
+                    path = f"{tmp}{os.pathsep}{os.environ.get('PATH', '')}"
+                    out = io.StringIO()
+                    with mock.patch.dict(os.environ, {"PATH": path}), contextlib.redirect_stdout(out):
+                        code = run_evals.main(["--agent", agent, "--scenario", "next-blocked-by-plan-review"])
+                    self.assertEqual(code, expected_code, out.getvalue())
 
     def test_evals_json_with_verbose_keeps_stdout_valid_json(self) -> None:
         proc = subprocess.run(

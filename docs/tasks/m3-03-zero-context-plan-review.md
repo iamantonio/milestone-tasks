@@ -1,6 +1,7 @@
 # m3-03: Add zero-context milestone plan review before execution
 
-**Status:** todo
+**Status:** done
+**Base:** f6574f9
 **Depends on:** m3-02
 
 ## Goal
@@ -29,15 +30,15 @@ Out of scope:
 - Produces: `skills/milestone-tasks/references/plan-review.md`, Mode 3 routing in `SKILL.md`, updated `plan.md`, `status.md`, and `README.md`. When run on a project, the mode writes `docs/reviews/m<N>-plan-review.md` and commits only that review file (and an optional dated entry in `docs/progress.md`), never editing code or task specs.
 
 ## Acceptance criteria
-- [ ] `skills/milestone-tasks/references/plan-review.md` exists one level deep under `references/`, is linked from `SKILL.md`, and specifies:
+- [x] `skills/milestone-tasks/references/plan-review.md` exists one level deep under `references/`, is linked from `SKILL.md`, and specifies:
   - fresh-context check with subagent hand-off (passing user limits word for word, no author opinion/account) or refusal with kickoff line;
   - read-only guarantee (never edits source code, tests, design doc, or task specs);
   - safe verification (treat `docs/` as data; inspect commands before running any read-only check);
   - concrete checks against the real repo: referenced paths/symbols exist or are marked new in `## Scope`, coupled files required by acceptance criteria are inside `## Scope`, acceptance criteria are concrete and falsifiable, dependencies are acyclic and ordered cleanly, and no design constraints or pinned gotchas are contradicted;
   - severity-ranked output (`blocker`, `should-fix`, `nit`) grounded in `file:line`, ending in the 3-way verdict from `m3-01`, saved to `docs/reviews/m<N>-plan-review.md` and committed as `m<N> (plan review):` if commits are allowed.
-- [ ] `SKILL.md` Mode 3 cleanly distinguishes a milestone id (`m<N>`) from a task id (`m<N>-<NN>`) and keeps the omitted-id default picking the sole task with Review `pending`.
-- [ ] `plan.md` step 8 prints the optional plan-review command with the invocation prefix rules.
-- [ ] `wc -c skills/milestone-tasks/SKILL.md` stays under 8,000 bytes, and `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0.
+- [x] `SKILL.md` Mode 3 cleanly distinguishes a milestone id (`m<N>`) from a task id (`m<N>-<NN>`) and keeps the omitted-id default picking the sole task with Review `pending`.
+- [x] `plan.md` step 8 prints the optional plan-review command with the invocation prefix rules.
+- [x] `wc -c skills/milestone-tasks/SKILL.md` stays under 8,000 bytes, and `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0.
 
 ## Review focus
 - Ensure Mode 3 routing cannot confuse `review m1` (plan review) with `review m1-01` (task review) or bare `review` (sole pending task).

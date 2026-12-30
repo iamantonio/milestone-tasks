@@ -11,7 +11,7 @@ Milestone 4 (tasks `m4-01` through `m4-07`). The reasons are in [docs/m4-design.
 What you will notice after upgrading:
 
 - `plan` asks about open decisions and shows the task breakdown before it writes any file. To plan with nobody there to answer, add `no one can answer questions` to the request.
-- `run`, `next` and `<task-id>` stop if the milestone's plan review has a `blocker` that is neither fixed nor accepted by you.
+- `run`, `next` and `<task-id>` stop if the milestone's plan review lists a `blocker`, until a new plan review no longer lists it or you accept it by name. That includes a blocker that you fixed without reviewing the plan again.
 - A milestone of two or more tasks needs a final review, `/milestone-tasks review m<N>`, before it closes. Milestones that are already closed stay closed.
 - A task or fix that changes behavior starts with a failing test, and ends with the project's full test command.
 
@@ -29,13 +29,15 @@ What you will notice after upgrading:
 - **Plan-review blockers stop work:** `run`, `next` and `<task-id>` stop before they change anything, name each unresolved `blocker` and print the review command. A later plan review that no longer lists it clears it, and so does your acceptance by name, which is recorded in `docs/progress.md`. Open `should-fix` findings are named and don't stop work. A plan review is still optional (`m4-01`).
 - **`plan` settles open questions first:** it asks only about decisions that would change the tasks, all in one message and each with a recommended answer, and then waits for your yes to the breakdown. If nothing is open, it asks nothing. Your answers are recorded as `Decisions:` (`m4-05`).
   - If your request says that no one can answer, `plan` uses its recommended answers and marks each one as an `Assumption:`. You correct or confirm them with `/milestone-tasks plan m<N>, <answers>`, and a plan review lists the ones that are left. An assumed Finish rule reads `commit only (assumed)`, and `plan` never assumes that you approve a deploy.
+  - An answer that later milestones have to follow too, or that settles something your design doc calls undecided, is also written into that doc and committed with the plan. Before, `plan` committed a design doc only if it was new. If the file already had uncommitted edits, it stays uncommitted, and `plan` says so.
+  - `plan m<N>` adds no tasks to a milestone that is closed or whose milestone review has started. It changes nothing and prints `plan m<N+1>` instead.
   - A plain `claude -p "/milestone-tasks plan m1"` now prints the questions or the breakdown and writes nothing.
 - **Failing test first, full suite last:** the progress entry quotes the failing and the passing run, and names every failure of the full test command, including older ones. Docs, configuration, refactors that keep behavior, and code without a test runner need no new test. `plan`, the templates and the reviewers' checks follow the same rules (`m4-06`).
 - **Questions about work outside a task's scope survive the session:** a task or its fix saves a checkpoint before it asks, and records your answer in the task file (`m4-06`).
 - **A fix session can't dismiss a `blocker` that it thinks is wrong.** A disputed one gets a re-review, like a fixed one (`m4-06`).
 - **Reviewers record how they tried to break the work:** task, plan and milestone reviews have a new **Probes** section with at least three attempts beyond the acceptance criteria, and a line that says what wasn't checked. `run` stops if a review step writes a report without one. Whether reviews find more this way hasn't been measured (`m4-04`).
 - **The closeout rules moved** from `SKILL.md` to [closeout.md](skills/milestone-tasks/references/closeout.md), which a session opens only when it closes a milestone (`m4-02`).
-- [SECURITY.md](SECURITY.md) supported versions are `1.9.x` and `1.8.x`. Its security model now covers milestone reviews (`m4-03`), and unattended planning, the full test command and the reviewers' probes (`m4-07`).
+- [SECURITY.md](SECURITY.md) supported versions are `1.9.x` and `1.8.x`. Its security model now covers milestone reviews (`m4-03`), and unattended planning, the tests and builds that tasks, fixes and reviews run, and the reviewers' probes (`m4-07`).
 
 ## 1.8.0 - 2026-12-29
 

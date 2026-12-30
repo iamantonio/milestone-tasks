@@ -17,7 +17,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m1-07 | v1.2.0 release prep (owner publishes) | done | m1-01, m1-02, m1-03, m1-04, m1-05, m1-06 | fixes applied |
 | m2-01 | [Run a whole milestone with one command](tasks/m2-01-run-a-milestone.md) | done | m1-07 | fixes applied |
 | m3-01 | [Align review verdicts with progress status and reclaim SKILL.md headroom](tasks/m3-01-verdict-alignment-and-skill-headroom.md) | done | none | approved |
-| m3-02 | [Archive finished milestones and prune stale gotchas](tasks/m3-02-milestone-archive-and-gotcha-pruning.md) | done | m3-01 | pending |
+| m3-02 | [Archive finished milestones and prune stale gotchas](tasks/m3-02-milestone-archive-and-gotcha-pruning.md) | done | m3-01 | approved |
 | m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | todo | m3-02 | — |
 | m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | todo | m3-03 | — |
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | todo | m3-04 | — |
@@ -143,3 +143,6 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Validation & tests: `wc -c skills/milestone-tasks/SKILL.md` -> `7218 skills/milestone-tasks/SKILL.md` (< 8,000); `python3 scripts/validate.py` -> `Validation passed (61 markdown files checked).`, exit 0; `python3 -m unittest discover -s tests -v` -> `Ran 58 tests`, `OK`, exit 0.
 - **Discoveries for next tasks:** `SKILL.md` is now 7,218 bytes (782 bytes headroom below 8,000) for `m3-03` and `m3-05`. The pinned `[Effort shadow mode](../README.md#effort-shadow-mode)` gotcha was kept for `m3-05`.
 - **Open items:** None.
+
+### 2026-12-29 — m3-02 review approved
+- Independent reviewer verified `a2aab8a..f978e9d` (PR #12): 0 blockers, 0 should-fix, 0 nits (none deferred). Verdict: **approve**.

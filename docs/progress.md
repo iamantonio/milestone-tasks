@@ -18,7 +18,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m2-01 | [Run a whole milestone with one command](tasks/m2-01-run-a-milestone.md) | done | m1-07 | fixes applied |
 | m3-01 | [Align review verdicts with progress status and reclaim SKILL.md headroom](tasks/m3-01-verdict-alignment-and-skill-headroom.md) | done | none | approved |
 | m3-02 | [Archive finished milestones and prune stale gotchas](tasks/m3-02-milestone-archive-and-gotcha-pruning.md) | done | m3-01 | approved |
-| m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | done | m3-02 | pending |
+| m3-03 | [Add zero-context milestone plan review before execution](tasks/m3-03-zero-context-plan-review.md) | done | m3-02 | approved |
 | m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | todo | m3-03 | — |
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | todo | m3-04 | — |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | todo | m3-05 | — |
@@ -160,3 +160,6 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Byte limit, validation & tests: `wc -c skills/milestone-tasks/SKILL.md` -> `7663 skills/milestone-tasks/SKILL.md` (< 8,000); `python3 scripts/validate.py` -> `Validation passed (64 markdown files checked).`, exit 0; `python3 -m unittest discover -s tests -v` -> `Ran 58 tests`, `OK`, exit 0.
 - **Discoveries for next tasks:** `skills/milestone-tasks/SKILL.md` is now 7,663 bytes (337 bytes of headroom below the 8,000-byte Codex limit); `m3-04` should keep any Mode 0/1 row wording change minimal and `m3-05`'s replacement of `effort-shadow-mode.md` with `role-routing.md` should stay near byte-neutral.
 - **Open items:** None.
+
+### 2026-12-29 — m3-03 review approved
+- Independent reviewer verified `f6574f9..d16732e` (PR #13): 0 blockers, 0 should-fix, 0 nits (none deferred). Verdict: **approve**.

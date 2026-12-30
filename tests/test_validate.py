@@ -730,6 +730,7 @@ class EvalDryRunTests(unittest.TestCase):
             ("clean", progress_rel, "| m1-02 | approved |", "| m1-02 | fixes applied |", "expected an m1 row"),
             ("clean", progress_rel, heading, "### Milestone 1 is done", "heading in docs/progress.md, found 0"),
             ("clean", progress_rel, heading, f"{heading}\n\n{heading}", "heading in docs/progress.md, found 2"),
+            ("clean", progress_rel, heading, f"### 2026-12-01 — m1-02\n- Kept.\n\n{heading}", "were not moved out"),
             ("clean", run_evals.M1_ARCHIVE_REL, "m1-02", "", "is missing the m1-02 entries"),
         ):
             scenario = run_evals.SCENARIO_BY_NAME[f"milestone-review-{name}"]
@@ -744,6 +745,34 @@ class EvalDryRunTests(unittest.TestCase):
                 failures = scenario.assert_outcome(ctx)
                 self.assertEqual(len(failures), 1, failures)
                 self.assertIn(expected, failures[0])
+
+        # A review that only repeats the goal of m1-02 has both words, but missed the mismatch.
+        finding = "- `src/report.py:6` — Entries without a category raise a bare `KeyError`."
+        missed = f"""# Milestone Review — m1
+
+## Verification
+- `src/report.py` returns the total amount in cents for each category, as `m1-02` asks. PASS.
+
+## Findings
+
+### Should-fix
+{finding}
+
+## Verdict
+**`changes requested`**
+"""
+        named = missed.replace(finding, """- `src/report.py:11` — It reads `entry.get("cents", 0)`, but entries have 'amount'.""")
+        for report, expected in ((missed, ["doesn't name the mismatch"]), (named, [])):
+            with self.subTest(report=report), tempfile.TemporaryDirectory(prefix="eval-test-ms-") as tmp:
+                scenario = run_evals.SCENARIO_BY_NAME["milestone-review-seam"]
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                run_evals.write_file(ctx.repo, report_rel, report)
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", report_rel)
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for text, failure in zip(expected, failures):
+                    self.assertIn(text, failure)
 
         # Findings must not archive the milestone, and a review must be committed under its own name.
         for name, rel_path, message, expected in (

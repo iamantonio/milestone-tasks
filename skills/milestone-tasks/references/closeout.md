@@ -15,4 +15,4 @@ Then close it out in `docs/progress.md`:
 - Move that completed milestone's detailed dated entries into `docs/archive/m<N>-progress.md` (updating any relative links that move one directory deeper), keeping the milestone summary and any active milestone's entries in `docs/progress.md`. The entries of the milestone review, its fixes and accepted blockers move too. The status table keeps all its rows.
 - Prune stale or superseded bullets from **Codebase Patterns & Gotchas**, keeping only active invariants (aim for <= 20 concise bullets).
 
-When that mode ends, tell the user to open a new session for `/milestone-tasks plan m<N+1>`, or for its next task if `m<N+1>` is already planned.
+When that mode ends, tell the user to open a new session for the next step it prints: usually `/milestone-tasks plan m<N+1>`, or something else if `m<N+1>` is already planned or a pull request isn't merged yet.

@@ -2025,6 +2025,7 @@ if __name__ ==''',
 M1_REVIEW_REL = "docs/reviews/m1-review.md"
 M1_ARCHIVE_REL = "docs/archive/m1-progress.md"
 M1_COMPLETE_RE = re.compile(r"^### \d{4}-\d{2}-\d{2} — Milestone 1 complete\s*$", re.MULTILINE)
+M1_TASK_ENTRY_RE = re.compile(r"^### \d{4}-\d{2}-\d{2} — m1-0\d.*$", re.MULTILINE)
 
 
 def make_task_review(task_id: str, base_sha: str, head_sha: str) -> str:
@@ -2199,7 +2200,8 @@ def _assert_milestone_review_seam(ctx: ScenarioContext) -> list[str]:
         failures.append("milestone review approved two tasks that don't work together")
     if not any(has_verified_file_line_citation(report, ctx.repo, f"src/{name}.py") for name in ("ledger", "report")):
         failures.append("milestone review missing verified src/ledger.py:<line> or src/report.py:<line> citation")
-    if "cents" not in report or "amount" not in report:
+    # The goal of m1-02 has both words ("total amount in cents"), so only quoted keys count.
+    if not all(re.search(rf"[`\"']{key}[`\"']", report) for key in ("cents", "amount")):
         failures.append("milestone review doesn't name the mismatch between the 'amount' and 'cents' keys")
     return failures
 
@@ -2266,6 +2268,9 @@ def _assert_milestone_review_clean(ctx: ScenarioContext) -> list[str]:
     headings = len(M1_COMPLETE_RE.findall(progress))
     if headings != 1:
         failures.append(f"expected 1 '### <date> — Milestone 1 complete' heading in docs/progress.md, found {headings}")
+    left = M1_TASK_ENTRY_RE.findall(progress)
+    if left:
+        failures.append(f"task entries were not moved out of docs/progress.md: {left}")
 
     committed: set[str] = set()
     for sha, _ in git_commits_since(ctx.repo, ctx.initial_head):

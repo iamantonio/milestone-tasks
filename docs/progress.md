@@ -25,7 +25,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
 | m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | fixes applied |
 | m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | done | m4-01 | approved |
-| m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | done | m4-02 | changes requested |
+| m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | done | m4-02 | fixes applied |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | todo | m4-04 | — |
 | m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | todo | m4-05 | — |
@@ -51,7 +51,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 - Mode 0 (`init`) handles both greenfield and brownfield repos (read-only inspection of `README`, manifests, CI, and `AGENTS.md`/`CLAUDE.md` first, seeding **Codebase Patterns & Gotchas** with verified facts without running uninspected scripts); Mode 1 (`plan`) supports 1–3 tasks for focused milestones alongside 4–10 for larger ones while keeping single-session, one-sitting reviewability.
 - Behavior changes to `SKILL.md` can be tested with `python3 evals/run_evals.py --dry-run` (fixture/assertion self-check, zero LLM calls) and locally against real CLIs via `python3 evals/run_evals.py --agent claude` (copies the skill to a temp repo's `.claude/skills/`) or `--agent codex` (`.agents/skills/`); judge by `git log` and the files, not the reply. The one exception is a correct stop, which leaves nothing on disk: those scenarios also check `ctx.final_reply`, the agent's last message only.
 - An unresolved plan-review `blocker` stops `run`, `next` and `<task id>` while a task of the milestone isn't `done`. The definition of "unresolved" is repeated word for word in `run.md`, `task.md`, `status.md` and `plan-review.md`, because a mode never opens another mode's file: change all four together.
-- Under a Finish rule with a pull request per task, instructions must not commit on the local target branch: after a squash or rebase merge, the `git pull --ff-only` that `run.md` requires exits 128. Commit on the branch the pull request comes from.
+- Under a Finish rule with a pull request per task, instructions must not commit on the local target branch: after a squash or rebase merge, the `git pull --ff-only` that `run.md` requires exits 128. Commit on the branch the pull request comes from. Judge "merged" by the pull request: after a squash merge, `git branch --no-merged` still lists the branch.
 
 ## Log
 
@@ -266,3 +266,18 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 
 ### 2026-12-30 — m4-03 review
 - Reviewed `bb84ad3..2321622` (PR #20): 0 blockers, 2 should-fix, 3 nits. Verdict: changes requested ([full review](reviews/m4-03-review.md)).
+
+### 2026-12-30 — m4-03 (fix)
+- Fixed all findings of the [review](reviews/m4-03-review.md) of `bb84ad3..2321622`: 0 blockers, 2 should-fix, 3 nits. Previous head: `155bb62`. No blocker, so no re-review.
+- **Should-fix 1 (approved, but the pull request isn't merged):** `review m<N>` and `fix m<N>` on a settled and closed milestone now go to their step 7 if the pull request, merge or push is still open. Step 7 tries again, and if that fails it names what is left and prints `review m<N>`, not `plan m<N+1>`. Once the review is settled, both modes end on the target branch, so the next plan isn't committed to the review branch. `review m<N>` also updates the target branch before it reads the state, so a merge made on the host is seen.
+- **Should-fix 2 (`milestone-review-seam`):** the report has to name `cents` and `amount` as quoted keys. The bare words are in the goal of `m1-02`.
+- **Nit 1 (current review branch):** `milestone-review.md`, `fix.md` and `run.md` take the newest review branch (`m<N>-review`, then `m<N>-review-2` and so on) and judge "merged" by the pull request.
+- **Nit 2 (next step when `m<N+1>` is already planned):** `milestone-review.md` and `fix.md` use the order the review suggested. Where it ends in `plan m<N+1>`, also in `run-review.md`, they print `next` if that milestone is already planned, because `next` names whatever is left. `closeout.md` points to the step the mode prints.
+- **Nit 3 (`milestone-review-clean`):** fails if a task entry is still in `docs/progress.md`.
+- **Files changed:** `skills/milestone-tasks/references/` (`milestone-review.md`, `fix.md`, `run.md`, `run-review.md`, `closeout.md`), `evals/run_evals.py`, `evals/README.md`, `tests/test_validate.py`, `README.md`, `docs/progress.md`.
+- **Verified after the last edit:**
+  - Should-fix 1 and nit 1, in a throwaway repository with a bare remote: with the review unmerged, `main` has no `m1` row and `m1-review` is settled and closed, which now leads to step 7. After a squash merge on the host, `git branch --no-merged main` still lists `m1-review`, and `git pull --ff-only` on `main` exits 0 and brings the closed state. The row on a later `m1-review-2` is found from `main`. The changed rows of the review's state table were followed through the text by hand. The pull request lookup itself wasn't run.
+  - Should-fix 2 and nit 3: `test_evals_milestone_review_assertions` -> `ok`. It has the wrong report, a report that quotes `entry.get("cents", 0)`, and a log entry left in place. With the old assertions it fails on the wrong report and on the entry left in place.
+  - Criteria 1 to 11: the required statements were searched for with `grep -cF` in the mode files and found. The **Unfinished milestone review** block still has one checksum in `task.md`, `plan.md` and `status.md`. The range commands (criterion 2) gave the same results as before in a new throwaway repository.
+  - Criteria 12 and 13: `wc -c skills/milestone-tasks/SKILL.md` -> `7808`; `python3 scripts/validate.py` -> `Validation passed (93 markdown files checked).`; `python3 -m unittest discover -s tests -v` -> `Ran 73 tests`, `OK`; `python3 evals/run_evals.py --dry-run` -> `10/10 passed`, also with `--agent codex`. All exit 0.
+  - Criterion 14: still `[unverified]`. The user hasn't approved paid model calls, so no agent has followed these instructions yet.

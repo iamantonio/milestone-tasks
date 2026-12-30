@@ -23,7 +23,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | done | m3-04 | approved |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
-| m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | pending |
+| m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | changes requested |
 | m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | todo | m4-01 | — |
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | todo | m4-02 | — |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
@@ -190,3 +190,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - `asks_for_milestone_review` ignores mentions such as "the plan review for m1", because a reply that only reports the review isn't asking for a new one.
   - `m4-03` changes what `review m<N>` means once all tasks are `done`. The check here is skipped in that state, so the two don't meet.
 - **Open items:** no agent has followed the new instructions yet, because the live eval wasn't run. Like plan commits, an acceptance that `run` commits to a local target branch makes `git pull --ff-only` fail if the task's pull request is then squash-merged; the run stops and reports it.
+
+### 2026-12-30 — m4-01 review
+- Reviewed `d7e7a2e..13442f8` (PR #18): 0 blockers, 2 should-fix, 1 nit. Verdict: changes requested ([full review](reviews/m4-01-review.md)).

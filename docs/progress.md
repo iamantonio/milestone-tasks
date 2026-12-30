@@ -24,7 +24,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
 | m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | fixes applied |
-| m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | done | m4-01 | pending |
+| m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | done | m4-01 | approved |
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | todo | m4-02 | — |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | todo | m4-04 | — |
@@ -227,3 +227,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - `m4-03` changes who closes a milestone, so it must also update the first line of `closeout.md`, which lists the calling steps, and the Mode 3 and Mode 4 rows of `SKILL.md`.
   - Only sessions that settle a last review see the closeout rules now. Before, every session had them, because `SKILL.md` always loads. No mode told a `plan` or `next` session to close a milestone that was left open, so no written step is lost. In `m4-03`, `plan` and `next` have to point to the review that is due.
 - **Open items:** no agent has followed the new pointers yet. No eval scenario closes a milestone, and live evals make paid model calls, which the user hasn't approved for this run. `milestone-review-clean` in `m4-03` will be the first scenario to cover a closeout.
+
+### 2026-12-30 — m4-02 review approved
+- Reviewed `6a038e5..d017945` (PR #19): 0 blockers, 0 should-fix, 2 nits. Verdict: approve ([full review](reviews/m4-02-review.md)). Deferred nits, both in files `m4-03` changes: `run`, `next` and `status` no longer see what a milestone summary contains or that `plan m<N+1>` comes after a closed milestone (`run.md:41`); "go back to it" in `closeout.md:3` can skip the end of `fix.md` step 6.

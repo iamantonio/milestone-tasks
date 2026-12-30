@@ -1,6 +1,6 @@
 # Project Progress
 
-Design doc: [docs/improvements-research.md](improvements-research.md)
+Design docs: [docs/improvements-research.md](improvements-research.md), and [docs/m4-design.md](m4-design.md) for `m4`
 
 **Finish rule:** open a pull request per task, and merge it when its review is settled and checks pass (tags and releases need the owner)
 
@@ -23,6 +23,13 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | done | m3-04 | approved |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
+| m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | todo | none | — |
+| m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | todo | m4-01 | — |
+| m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | todo | m4-02 | — |
+| m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
+| m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | todo | m4-04 | — |
+| m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | todo | m4-05 | — |
+| m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | todo | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | — |
 
 ## Codebase Patterns & Gotchas
 - [Role routing](../README.md#role-routing-optional) during Mode 6 (`run.md`, `references/role-routing.md`) is strictly opt-in via user-set `**Role settings:**` or per-run instructions (host defaults apply otherwise; ignored on untrusted branches/forks/clones; unsupported or unavailable requested models/efforts stop and report rather than silently falling back; see [effort-benchmark.md](effort-benchmark.md)). Under PR-per-task Finish rules, `run.md` confirms the PR merged, switches to the target branch, fast-forwards (`git pull --ff-only`), and requires an empty `git status --short` before launching the next `todo` task.
@@ -115,3 +122,18 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
   - Deferred items from `m1`: authoritative `claude plugin validate` / `skills-ref` in CI, optional `scripts/status.py` (only if behavioral evals show `next`/`status` drifting), real-client install checks in Codex, Copilot/VS Code, and Antigravity, and verifying one-step `claude plugin install` / `agy plugin install`.
 - **Unresolved review findings:** none. `m3-01` through `m3-05` and `m3-07` were approved cleanly (`m3-07` verified `5bb5a53..d3553bb`, PR #17: 0 blockers, 0 should-fix, 0 nits; [full review](reviews/m3-07-review.md)), and `m3-06`'s 2 should-fix and 1 nit were all fixed.
 - **Publishing:** the `v1.8.0` tag and GitHub release wait for the owner (exact copy-pasteable commands in `m3-07` inside [archive/m3-progress.md](archive/m3-progress.md); update the `## 1.8.0 - 2026-12-29` date in `CHANGELOG.md` if tagged on a later date).
+
+### 2026-12-30 — Milestone 4 planned
+- Split `m4` into 7 dependency-ordered tasks under `docs/tasks/`, targeting `v1.9.0`. The user approved five changes from a comparison with seven similar projects; [m4-design.md](m4-design.md) holds the findings, the shared decisions (D1 to D6) and the constraints.
+  - `m4-01`: `run` and `next` stop on unresolved plan-review blockers.
+  - `m4-02`: closeout rules move out of `SKILL.md`, which has only 320 bytes free. No behavior change; it makes room for `m4-03`.
+  - `m4-03`: a final review of the whole milestone before it closes, by hand and in `run`.
+  - `m4-04`: reviewers start sceptical and record how they tried to break the work.
+  - `m4-05`: `plan` settles open questions and shows the breakdown before writing files.
+  - `m4-06`: a failing test first for behavior changes, and the full suite last.
+  - `m4-07`: `v1.9.0` release prep (owner publishes).
+- **Order:** the plan-review stop goes first because it is small and fixes a live gap. The rest run in sequence because they edit the same files.
+- **Not confirmed by the user:** decisions D1 to D6 are planning defaults, and `m4-02` and `m4-07` support the five approved changes. Live evals make paid model calls, so each spec accepts `[unverified]` with a reason.
+- **Still deferred:** from the `m3` carry-forward, `claude plugin validate` and `skills-ref` in CI, `scripts/status.py`, and real-client install checks.
+- `v1.8.0` was tagged and released on 2026-12-30, which settles the open publishing item in the Milestone 3 summary.
+- The existing **Finish rule** stays in effect.

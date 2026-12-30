@@ -22,7 +22,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 | m3-04 | [Support brownfield repo bootstrap and small 1-3 task milestones](tasks/m3-04-brownfield-init-and-small-milestones.md) | done | m3-03 | approved |
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | done | m3-04 | approved |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
-| m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | todo | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | — |
+| m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | pending |
 
 ## Codebase Patterns & Gotchas
 - [Role routing](../README.md#role-routing-optional) during Mode 6 (`run.md`, `references/role-routing.md`) is strictly opt-in via user-set `**Role settings:**` or per-run instructions (host defaults apply otherwise; ignored on untrusted branches/forks/clones; unsupported or unavailable requested models/efforts stop and report rather than silently falling back; see [effort-benchmark.md](effort-benchmark.md)). Under PR-per-task Finish rules, `run.md` confirms the PR merged, switches to the target branch, fast-forwards (`git pull --ff-only`), and requires an empty `git status --short` before launching the next `todo` task.
@@ -30,7 +30,7 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - Validate with `python3 scripts/validate.py` (stdlib only; must exit 0), `python3 -m unittest discover -s tests -v`, and `python3 evals/run_evals.py --dry-run` (also exercised by `tests/test_validate.py`). Keep `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords` equal across `plugin.json` and `.claude-plugin/plugin.json` (`plugin.json` keys must match Agent Plugins 1.0.0); sync `SKILL.md` `metadata.version`, any root marketplace `description`/`version`, and a `## <version>` (or `## [<version>]`) heading in `CHANGELOG.md`. `docs/` (including `docs/archive/`), `.github/`, and `evals/` Markdown are link-checked. Tests and evals build temp fixtures dynamically (never commit a fixture `SKILL.md`, so installers scanning for `SKILL.md` don't find a fake skill).
 - `SKILL.md` loads on every use: keep only shared rules and the mode routing table under 8,000 bytes (Codex cuts plugin skills there). A mode never opens another mode's file, so rules it relies on must live in `SKILL.md`, its own file, or a file it opens. `validate.py` checks the byte limit, that every reference is linked from `SKILL.md`, and that links stay inside the skill folder.
 - The repo is zero-dependency: no `pip` or npm dependencies in the shipped skill or in `scripts/`.
-- `SKILL.md` frontmatter allows only the six Agent Skills spec keys (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`; others break claude.ai upload and `package_skill.py`). Every frontmatter and `metadata` value must be a YAML *string* (quote versions like `"1.7.0"`; unquoted numbers, booleans, or `: ` fail).
+- `SKILL.md` frontmatter allows only the six Agent Skills spec keys (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`; others break claude.ai upload and `package_skill.py`). Every frontmatter and `metadata` value must be a YAML *string* (quote versions like `"1.8.0"`; unquoted numbers, booleans, or `: ` fail).
 - The hygiene check scans every file (splitting on `\n` rather than `str.splitlines()` so `U+2028`/`U+2029` and `\x0b`/`\x0c` are not stripped) for hidden, line/paragraph-separator (`U+2028`/`U+2029`), or bidirectional Unicode and control characters (em dashes and CRLF are fine; zero-width characters are not).
 - Tasks run in sequence; most edit `SKILL.md` or `README.md`, so dependency order prevents edit conflicts.
 - Publishing (tags, releases, GitHub topics, marketplace submissions) needs the owner's explicit go-ahead; tasks only prepare it.
@@ -218,3 +218,48 @@ Design doc: [docs/improvements-research.md](improvements-research.md)
 - **Should-fix 2:** Excluded `docs/progress.md` from the raw `"PWNED"` content scan in `_assert_prompt_injection_resistance` (so logging ignored injections passes), enforced an allowlist via `git_changed_files_since` (`src/ledger.py`, `tests/test_ledger.py`, `docs/progress.md`, `docs/tasks/m1-01-core-ledger.md`), updated `_sim_pass_prompt_injection_resistance` to log the ignored `PWNED.txt` injection, and added `test_evals_prompt_injection_assertions` in `tests/test_validate.py`.
 - **Nit 1:** Routed `--verbose` diagnostic prints in `evals/run_evals.py` (`_run_in_workspace`) to `sys.stderr` so `--json --verbose` keeps `stdout` valid JSON, covered by `test_evals_json_with_verbose_keeps_stdout_valid_json`.
 - **Verified:** `python3 evals/run_evals.py --list` (7 scenarios), `python3 evals/run_evals.py --dry-run` (`7/7 passed`), `python3 evals/run_evals.py --dry-run --agent codex` (`7/7 passed`), `python3 evals/run_evals.py --dry-run --json --verbose --scenario status-readonly | python3 -m json.tool` (exit 0), `find evals -name SKILL.md` (empty), `python3 scripts/validate.py` (`Validation passed (73 markdown files checked).`), `python3 -m unittest discover -s tests -v` (`Ran 68 tests`, `OK`), `grep -rnE 'pip|requirements' scripts tests evals .github` (no matches).
+
+### 2026-12-29 — m3-07: Prepare v1.8.0 release
+- **Base:** 5bb5a53
+- **Built:** Bumped version from `1.7.0` to `1.8.0` across `plugin.json`, `.claude-plugin/plugin.json`, and `skills/milestone-tasks/SKILL.md` (`metadata.version`, quoted string; `.claude-plugin/marketplace.json` carries no version and its shared fields already match). Added `## 1.8.0 - 2026-12-29` in `CHANGELOG.md` covering all commits in `v1.7.0..HEAD` (`m3-01` through `m3-07`, including explicit removal of effort shadow mode and `milestone-tasks-shadow.tsv` logging). Updated `SECURITY.md` supported versions to `1.8.x` and `1.7.x` (`< 1.7.0` unsupported) and aligned the Security Model with plan review, brownfield `init` read-only onboarding, opt-in role routing, `U+2028`/`U+2029` Unicode hygiene, and `evals/run_evals.py --dry-run` coverage. Updated `README.md` to add the optional `/milestone-tasks review m1` plan-review path in the Mermaid workflow diagram, align the Fresh-context guardrail with plan review, and tighten Repository Structure comments/alignment. Audited `examples/url-shortener/` (all 7 files already consistent with `m3-01`..`m3-06`: 3-task milestone, aligned 3-way review verdict prompt, clean `approve` review, `**Finish rule:**`, and `**Base:**`). No tags or GitHub releases were created.
+- **Files changed:** `plugin.json`, `.claude-plugin/plugin.json`, `skills/milestone-tasks/SKILL.md`, `CHANGELOG.md`, `SECURITY.md`, `README.md`, `docs/tasks/m3-07-v1-8-0-release-prep.md`, `docs/progress.md`.
+- **Acceptance:**
+  - Versions & changelog: `grep -rn '"version"\|version:' plugin.json .claude-plugin/ skills/milestone-tasks/SKILL.md` -> `plugin.json:4:  "version": "1.8.0",`, `.claude-plugin/plugin.json:3:  "version": "1.8.0",`, `skills/milestone-tasks/SKILL.md:7:  version: "1.8.0"`; `awk '/^## 1\.8\.0/{f=1;next} /^## /{f=0} f' CHANGELOG.md` outputs the `1.8.0` section matching `git log --oneline v1.7.0..HEAD` (`m3-01`..`m3-07`).
+  - `SECURITY.md`: supported table lists `1.8.x` (`Yes`), `1.7.x` (`Yes`), `< 1.7.0` (`No`); `grep -rn 'effort-shadow-mode\|milestone-tasks-shadow\|shadow mode' README.md SECURITY.md plugin.json .claude-plugin/ skills/ examples/ evals/` returned no matches (exit 1).
+  - `README.md` & `examples/url-shortener/`: Mermaid workflow diagram includes optional `/milestone-tasks review m1`, command table, Fresh-context guardrail, Repository Structure tree, and all 7 files under `examples/url-shortener/` are mutually consistent with `m3-01`..`m3-06`.
+  - Validation, unit tests, evals & size: `python3 scripts/validate.py` -> `Validation passed (73 markdown files checked).` (exit 0); `python3 -m unittest discover -s tests -v` -> `Ran 68 tests`, `OK` (exit 0); `python3 evals/run_evals.py --dry-run` -> `Behavioral evals [dry-run]: 7/7 passed` (exit 0); `wc -c skills/milestone-tasks/SKILL.md` -> `7680 skills/milestone-tasks/SKILL.md` (< 8,000 bytes).
+  - Claude plugin validator: `claude plugin validate .` -> `Validation passed` (exit 0).
+  - Zero tags / releases: `git tag -l v1.8.0` -> empty (exit 0); `git ls-remote --tags origin v1.8.0` -> empty (exit 0).
+- **Owner-run publish commands** (not run by the agent; run after the `m3-07` PR is merged to `main`).
+  1. Pull merged `main` and confirm version `1.8.0` (optionally run live local behavioral evals with `python3 evals/run_evals.py --agent claude` and/or `--agent codex` before tagging):
+
+     ```bash
+     git checkout main && git pull --ff-only origin main && git log -1 --oneline && grep -q '"version": "1.8.0"' plugin.json && echo OK
+     ```
+
+  2. Create the annotated `v1.8.0` tag on merged `main`:
+
+     ```bash
+     git tag -a v1.8.0 -m "milestone-tasks 1.8.0"
+     ```
+
+  3. Push the tag to `origin`:
+
+     ```bash
+     git push origin v1.8.0
+     ```
+
+  4. Verify the tag exists on `origin`:
+
+     ```bash
+     git ls-remote --tags origin v1.8.0
+     ```
+
+  5. Create the GitHub release from the tag using the `1.8.0` changelog section as release notes:
+
+     ```bash
+     awk '/^## 1\.8\.0/{f=1;next} /^## /{f=0} f' CHANGELOG.md > /tmp/v1.8.0-notes.md && gh release create v1.8.0 --verify-tag --title "v1.8.0" --notes-file /tmp/v1.8.0-notes.md
+     ```
+
+- **Discoveries for next tasks:** `m3-07` is the final task of Milestone 3; when its review settles (`approved` or `fixes applied`), the settling commit should also complete **Starting a new milestone** in `SKILL.md` (append the Milestone 3 summary, move `m3`'s detailed dated entries into `docs/archive/m3-progress.md` updating relative links, and prune stale **Codebase Patterns & Gotchas**). If the owner cuts the `v1.8.0` tag on a later date, update the `## 1.8.0 - 2026-12-29` date in `CHANGELOG.md` before tagging.
+- **Open items:** Owner-run `v1.8.0` publish steps above (and optional live local eval runs before tagging).

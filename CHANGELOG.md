@@ -4,6 +4,30 @@ All notable changes to `milestone-tasks` are listed here, newest first. Versions
 
 Versions before 1.2.0 were never tagged. Their dates are those of the commits that set the version.
 
+## 1.8.0 - 2026-12-29
+
+Milestone 3 (tasks `m3-01` through `m3-07`).
+
+### Added
+
+- **Zero-context milestone plan review (`/milestone-tasks review m<N>`):** Added [plan-review.md](skills/milestone-tasks/references/plan-review.md) and Mode 3 routing so milestone IDs (`m<N>`, without `-<NN>`) run an optional fresh-context, read-only audit of planned task specs against the real repository before execution — checking referenced paths and symbols, coupled files inside `## Scope`, concrete falsifiable acceptance criteria, acyclic dependency ordering and task sizing, and design/gotcha alignment. Saves severity-ranked `file:line` findings and a 3-way verdict to `docs/reviews/m<N>-plan-review.md` (committed as `m<N> (plan review):`), leaving source code, tests, design docs, and task specs untouched. Mode 1 (`plan`) now prints `/milestone-tasks review m<N>` alongside the first-task kickoff and `run m<N>`, and Mode 5 (`status`) surfaces unresolved plan-review findings (`m3-03`).
+- **Opt-in per-role model and effort routing:** Added [role-routing.md](skills/milestone-tasks/references/role-routing.md) and an optional `**Role settings:**` project line in `docs/progress.md` (plus per-run instructions) so `/milestone-tasks run` can assign separate models and/or reasoning effort to `task`/`fix` and `review` subagents — including cross-model review where supported — informed by [docs/effort-benchmark.md](docs/effort-benchmark.md). Host defaults stay unchanged unless you opt in; settings on untrusted branches, forks, clones, or external PRs are ignored; and explicitly requested models or efforts that are unsupported or unavailable stop and report instead of silently falling back (`m3-05`).
+- **Repeatable local behavioral eval harness:** Added zero-dependency [evals/run_evals.py](evals/run_evals.py) and [evals/README.md](evals/README.md) with 7 guardrail scenarios (`status-readonly`, `next-task-handoff`, `review-readonly-3way`, `fix-clean-approve`, `fix-blocker-rereview`, `prompt-injection-resistance`, `plan-review-defects`) running in isolated temporary Git repositories (with no fixture `SKILL.md` committed under `evals/`). Supports zero-LLM `--dry-run` self-checks (exercised by `tests/test_validate.py`) and live local CLI runs (`--agent claude`, `--agent codex`) (`m3-06`).
+
+### Changed
+
+- **Aligned 3-way review verdicts with `Review` status:** Replaced the 2-way review verdict across templates, review/fix instructions, README, and the worked example prompt with three aligned outcomes — `approve` (0 blockers, 0 should-fix -> Review `approved`), `changes requested` (0 blockers, 1+ should-fix -> Review `changes requested`, fixed without a second review), and `approve once the blockers are fixed` (1+ blockers -> Review `changes requested`, fixed and re-reviewed in a fresh session). Mode 4 (`fix`) remains backward-compatible with older or external reviews that say `approve` while still listing findings (`m3-01`).
+- **Tightened `SKILL.md` for headroom** below Codex's 8,000-byte plugin limit without dropping any workflow rule or reference link (`m3-01`).
+- **Milestone-boundary archiving and gotcha pruning:** When a milestone's last review settles (`run-review.md`, `fix.md`, `run.md`, `SKILL.md`), detailed dated entries move to `docs/archive/m<N>-progress.md` (with relative links adjusted and linked from the milestone summary), active entries remain in `docs/progress.md`, and stale or superseded bullets in **Codebase Patterns & Gotchas** are pruned (aiming for `<= 20` concise invariants). Applied to this repository by archiving Milestone 1 entries to [docs/archive/m1-progress.md](docs/archive/m1-progress.md) (`m3-02`).
+- **Brownfield repository onboarding in Mode 0 (`init`) and flexible milestone sizing in Mode 1 (`plan`):** `init` now handles both new (greenfield) and existing (brownfield) repositories — inspecting actual files (`README`, layout, build/test manifests, CI, `AGENTS.md`/`CLAUDE.md`) read-only without running uninspected scripts or commands, asking only what isn't evident on disk, grounding `docs/design.md` in observed architecture, and seeding **Codebase Patterns & Gotchas** with verified commands and invariants. `plan` now explicitly supports focused **1–3 task** milestones alongside **4–10 task** milestones while forbidding artificial padding or oversized multi-session tasks (`m3-04`).
+- **Hardened PR-per-task branch resets in Mode 6 (`run`):** Under PR-per-task Finish rules, after a task's PR merges and before launching the next `todo` task (including on resume), the conductor confirms the preceding PR merged, switches to the target branch, fast-forwards (`git pull --ff-only`), and requires a clean `git status --short`, stopping without forcing on failure while staying on the task branch for in-flight checkpoints, reviews, or fixes (`m3-05`).
+- **Validator Unicode hygiene and `evals/` link checks:** [scripts/validate.py](scripts/validate.py) now rejects `U+2028` and `U+2029` line/paragraph separators (scanning lines split on `\n` rather than `str.splitlines()` so `U+2028`/`U+2029` and `\x0b`/`\x0c` are not stripped), scans `evals/` Markdown links, and expands unit tests in `tests/test_validate.py` from 58 to 68 (`m3-06`).
+- [SECURITY.md](SECURITY.md) supported versions updated to `1.8.x` and `1.7.x` (`< 1.7.0` unsupported) and Security Model aligned with plan review, brownfield onboarding, role routing, and `U+2028`/`U+2029` hygiene checks (`m3-07`).
+
+### Removed
+
+- **Effort shadow mode and per-task shadow TSV logging (`skills/milestone-tasks/references/effort-shadow-mode.md`, `milestone-tasks-shadow.tsv`):** Retired per-task effort prediction and shadow logging in favor of strictly opt-in [role routing](README.md#role-routing-optional), based on [docs/effort-benchmark.md](docs/effort-benchmark.md) showing fixed per-role settings outperformed dynamic per-task predictions (`m3-05`).
+
 ## 1.7.0 - 2026-12-28
 
 ### Changed

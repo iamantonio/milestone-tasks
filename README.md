@@ -24,6 +24,8 @@ The task specs, progress log and reviews carry the handoff between sessions. For
 ```mermaid
 flowchart LR
     A["Fresh Session<br/>/milestone-tasks plan m1"] --> B["docs/tasks/m1-*.md<br/>+ docs/progress.md"]
+    B -.->|"Optional plan check"| P["Fresh Session<br/>/milestone-tasks review m1"]
+    P -.-> C
     B --> C["Fresh Session<br/>/milestone-tasks next"]
     C --> D["Implement in scope,<br/>verify with evidence"]
     D --> E["Update progress.md, commit<br/>+ save review prompt"]
@@ -248,7 +250,7 @@ See the [role-routing rules](skills/milestone-tasks/references/role-routing.md) 
 
 ### Key Guardrails Built Into the Skill
 
-- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, printing the kickoff line for a clean session instead. Mode 3 never self-reviews in the session that implemented or fixed the task, or in one that worked on something else: it hands the review to a fresh subagent that gets none of the conversation, or, if the agent can't start one, refuses and prints the review command for a clean session.
+- **Fresh-context guard:** Mode 2 refuses to start if the current session already worked another task or substantial unrelated work, printing the kickoff line for a clean session instead. Mode 3 never self-reviews in the session that implemented or fixed the task, planned the milestone, or worked on something else: it hands the review to a fresh subagent that gets none of the conversation, or, if the agent can't start one, refuses and prints the review command for a clean session.
 - **Pinned `Codebase Patterns & Gotchas`:** Durable invariants, build/test commands, and traps are promoted to the top of `docs/progress.md` right below the status table, so fresh sessions never miss an invariant discovered ten tasks ago.
 - **Milestone-boundary archiving & gotcha pruning:** Active milestone entries stay in `docs/progress.md`, while each finished milestone's detailed dated entries move to `docs/archive/m<N>-progress.md` (linked from the milestone summary) and stale or superseded bullets in **Codebase Patterns & Gotchas** are pruned (aiming for <= 20 concise active invariants).
 - **Verification with fresh evidence:** Acceptance criteria can only be marked passed after running commands *after the final edit* and quoting the actual observed output.
@@ -327,12 +329,12 @@ claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-
 ├── SECURITY.md                              # Vulnerability reporting & security model
 ├── plugin.json                              # Agent Plugins 1.0 manifest (VS Code / Copilot)
 ├── .claude-plugin/
-│   ├── icon.png                              # Claude Code directory icon
+│   ├── icon.png                             # Claude Code directory icon
 │   ├── marketplace.json                     # Claude Code marketplace entry
 │   └── plugin.json                          # Claude Code plugin manifest
 ├── .github/
 │   └── workflows/
-│       └── validate.yml                     # CI check for manifests, frontmatter, and links
+│       └── validate.yml                     # CI check for manifests, frontmatter, links, and unit tests
 ├── docs/                                    # Project history and benchmark results
 ├── evals/                                   # Local behavioral eval harness (--dry-run + live CLI runs)
 ├── tests/                                   # Validator and eval dry-run unit tests
@@ -343,7 +345,7 @@ claude -p "Follow the review instructions provided on stdin." < docs/reviews/m1-
 └── skills/
     └── milestone-tasks/
         ├── SKILL.md                         # Shared rules and a table of modes, loaded on every use
-        ├── references/                      # Instructions for one mode each, read only when that mode runs
+        ├── references/                      # On-demand mode instructions and helpers, read only when needed
         └── assets/                          # Starter templates (progressive disclosure)
 ```
 

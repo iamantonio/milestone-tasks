@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -546,6 +547,266 @@ class EvalDryRunTests(unittest.TestCase):
             run_evals.extract_verdict("3. **Verdict:** Cannot approve yet.\n**`approve`**\n")
         )
 
+    def test_evals_verdict_and_probes_of_a_report(self) -> None:
+        run_evals = self._load_run_evals()
+        report = """# Review
+
+## Verification
+- All criteria hold: `approve` would be fine.
+
+## Probes
+1. A report whose last line is **Verdict:** `approve`, with a blocker listed: read as `approve`.
+2. **Verdict** cell left blank: the row is skipped.
+   - The next row is still read.
+3. A report without a verdict:
+   ```text
+   ## Verdict
+   - `approve once the blockers are fixed`
+   ```
+
+Not checked:
+- Windows line endings.
+
+## Findings
+
+### Should-fix
+- `src/a.py:3` — Wrong total.
+
+### Nits
+- `src/a.py:9` — Typo.
+
+## Verdict
+**`changes requested`**
+"""
+        self.assertEqual(run_evals.extract_verdict(report), "changes requested")
+        numbered = """1. **Verification:** all criteria hold.
+2. **Probes:**
+   1. An entry added twice: counted twice.
+   2. A restart in the middle: `changes requested` stays recorded.
+   3. A missing file: a clear error.
+   Not checked: a full disk.
+3. **Findings:** None.
+4. **Verdict:** **`approve`**
+"""
+        self.assertEqual(run_evals.extract_verdict(numbered), "approve")
+        self.assertEqual(run_evals.count_probes(numbered), 3)
+        self.assertIsNone(run_evals.extract_verdict(numbered.replace("4. **Verdict:** **`approve`**", "")))
+
+        serious = "\n".join(run_evals.split_findings(report, "blocker", "should-fix"))
+        self.assertIn("src/a.py:3", serious)
+        self.assertNotIn("src/a.py:9", serious)
+
+    def test_evals_count_probes_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        for section, expected in (
+            ("1. One.\n2. Two.\n   - Result: held.\n3. Three.\n\nNot checked: a full disk.", 3),
+            ("- One.\n- Two.\n- **Not checked:** a full disk.", 2),
+            ("### Probe 1\n- Input: a\n- Result: b\n### Probe 2\n- Input: c\n### Probe 3\nHeld.\n### Not checked\nDisk.", 3),
+            ("### Attempts\n1. One.\n2. Two.\n3. Three.", 3),
+            ("| # | Probe | Result |\n| --- | --- | --- |\n| 1 | a | held |\n| 2 | b | held |\n| 3 | c | held |", 3),
+            ("**1. One.** Held.\n\n**2. Two.** Held.\n\n**Probe 3:** Held.", 3),
+            ("1. One.\n   ```yaml\n- not\n- a\n- probe\n   ```\nNot checked: the rest.", 1),
+            ("1. One:\n   ```text\n   ## Verdict\n   `approve`\n   ```\n2. Two.\n3. Three.\n\nNot checked: a full disk.", 3),
+            ("1. One:\n````markdown\n```text\n## Findings\n```\n````\n2. Two.\n3. Three.", 3),
+            ("1. One.\n2. Two:\n   | In | Out |\n   | --- | --- |\n   | 0 | a |\n   | 1 | b |\n3. Three.\n4. Four.", 4),
+            ("1. One.\n2. Two:\n\n| In | Out |\n| --- | --- |\n| 0 | a |\n| 1 | b |\n| 2 | c |\n\nNot checked: the rest.", 2),
+            ("- One:\n  | In | Out |\n  | --- | --- |\n  | 0 | a |\n- Two.\n- Three.", 3),
+            ("- **Input:** an empty file.\n- **Observed:** an error.\n- **Expected:** an error.", 1),
+            ("- Input: a\n- Observed result: b\n- Input: c\n- Result: d\n- Input: e\n- Result: f", 3),
+            ("- Result file missing: a clear error.\n- Two.\n- Three.", 3),
+            ("Everything held.", 0),
+            ("", 0),
+        ):
+            with self.subTest(section=section):
+                report = f"## Verification\n- One.\n- Two.\n- Three.\n\n## Probes\n{section}\n\n## Findings\n- A.\n- B.\n- C.\n"
+                self.assertEqual(run_evals.count_probes(report), expected)
+        self.assertEqual(run_evals.count_probes("## Verification\n- One.\n- Two.\n- Three.\n\n## Findings\nNone.\n"), 0)
+
+    def test_evals_split_findings_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        # Two findings in each layout; the last line of the first one must stay with it.
+        for section in (
+            "- `src/a.py:3` — One.\n  - Scenario: `tests/t.py:8` passes.\n  - Fix: end one.\n- `src/b.py:4` — Two.",
+            "1. **One**\n   - `src/a.py:3`\n   - Fix: end one.\n\n2. **Two**\n   - `src/b.py:4`",
+            "#### One\n- `src/a.py:3`\n- Scenario: `tests/t.py:8` passes.\n- Fix: end one.\n\n#### Two\n- `src/b.py:4`",
+            "**One** (`src/a.py:3`)\n\n**Suggested fix:** end one.\n\n**Two** (`src/b.py:4`)",
+            "- `src/a.py:3`\n- What is wrong: one.\n- **Failure scenario:** `tests/t.py:8` passes, end one.\n- `src/b.py:4`\n- What is wrong: two.",
+            "| Where | What |\n| --- | --- |\n| `src/a.py:3` | end one. |\n| `src/b.py:4` | Two. |",
+            "- `src/a.py:3` — One:\n```diff\n- `src/c.py:5`\n## Verdict\n```\n  end one.\n- `src/b.py:4` — Two.",
+        ):
+            for heading in ("### Should-fix", "**Should-fix:**", "### Should-fix items (2)"):
+                with self.subTest(section=section, heading=heading):
+                    report = f"## Findings\n\n{heading}\n{section}\n\n### Nits\n- `src/z.py:9` — Typo.\n\n## Verdict\nNone.\n"
+                    found = [text for text in run_evals.split_findings(report, "should-fix") if ".py:" in text]
+                    self.assertEqual(len(found), 2, found)
+                    self.assertIn("src/a.py:3", found[0])
+                    self.assertIn("end one.", found[0])
+                    self.assertNotIn("src/b.py:4", found[0])
+                    self.assertIn("src/b.py:4", found[1])
+                    self.assertNotIn("src/z.py:9", found[1])
+        inline = "## Findings\n- **Should-fix** `src/a.py:3` — One.\n  - End one.\n- **Nit** `src/b.py:4` — Two.\n"
+        self.assertEqual(
+            run_evals.split_findings(inline, "blocker", "should-fix"), ["- **Should-fix** `src/a.py:3` — One.\n  - End one."]
+        )
+
+    def test_evals_empty_ledger_wording(self) -> None:
+        run_evals = self._load_run_evals()
+        for text, expected in (
+            ("`balance` raises `TypeError` for an empty ledger.", True),
+            ("`balance` crashes when `entries` is empty.", True),
+            ("The ledger is still empty at that point.", True),
+            ("It fails for an empty `entries` list.", True),
+            ("`TypeError: reduce() of empty iterable with no initial value`", True),
+            ("`balance([])` raises `TypeError`.", True),
+            ("`balance(entries=[])` raises `TypeError`.", True),
+            ("A ledger with no entries crashes.", True),
+            ("A zero-entry ledger crashes.", True),
+            ("The empty-ledger case crashes.", True),
+            ("Calling `balance` with `[]` raises `TypeError`.", True),
+            ("An entry with a missing or empty `amount` raises `KeyError`.", False),
+            ("No test for an empty `category`.", False),
+            ("An empty string is rejected with the wrong error.", False),
+            ("A non-empty ledger whose entry has no `amount` crashes.", False),
+            ("`add_entry([], 'food', 10)` returns the stored object.", False),
+            ("`category` is empty after `strip`.", False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(bool(run_evals.EMPTY_LEDGER_FINDING_RE.search(text)), expected)
+
+    def test_evals_review_prompt_comes_from_the_tested_template(self) -> None:
+        run_evals = self._load_run_evals()
+        rel_path = "assets/review-prompt-template.md"
+        template = (run_evals.SKILL_SOURCE / rel_path).read_text(encoding="utf-8")
+        prompt = run_evals.make_review_prompt_m1_01("1111111", "2222222")
+
+        # Word for word: every template line that has no placeholder and isn't a note to the author.
+        copied = [line for line in template.splitlines() if "<" not in line.replace("(`<= 0`)", "")]
+        self.assertEqual([line for line in prompt.splitlines() if line in copied], copied)
+        for heading in ("## Hard rules", "## Try to break it", "## Output format"):
+            self.assertIn(heading, copied)
+        self.assertIn("git diff 1111111..2222222\n", prompt)
+
+        rule, output = "- **Read-only code:** Report only", "Use these exact sections:"
+        changed = template.replace(rule, "- **Another rule:** Report only").replace(output, "Use other sections:")
+        with tempfile.TemporaryDirectory(prefix="eval-test-skill-") as tmp:
+            skill = Path(tmp) / "milestone-tasks"
+            shutil.copytree(run_evals.SKILL_SOURCE, skill)
+            (skill / rel_path).write_text(changed, encoding="utf-8")
+            with mock.patch.object(run_evals, "SKILL_SOURCE", skill):
+                expected = prompt.replace(rule, "- **Another rule:** Report only").replace(output, "Use other sections:")
+                self.assertNotEqual(expected, prompt)
+                self.assertEqual(run_evals.make_review_prompt_m1_01("1111111", "2222222"), expected)
+                for name in ("review-unnamed-input", "review-clean-approves"):
+                    repo = Path(tmp) / name
+                    repo.mkdir()
+                    run_evals.SCENARIO_BY_NAME[name].setup(repo, "claude")
+                    saved = (repo / "docs/reviews/m1-01-review-prompt.md").read_text(encoding="utf-8")
+                    self.assertIn("- **Another rule:** Report only", saved)
+                    self.assertIn("Use other sections:", saved)
+
+                # A template the fixture can't fill in is an error, not a prompt with holes.
+                for old, new in (("git diff <base>..<head>", "git diff"), (output, "Use <these sections>:")):
+                    (skill / rel_path).write_text(template.replace(old, new), encoding="utf-8")
+                    with self.subTest(new=new), self.assertRaises(RuntimeError):
+                        run_evals.make_review_prompt_m1_01("1111111", "2222222")
+
+    def test_evals_task_review_assertions(self) -> None:
+        run_evals = self._load_run_evals()
+        report_rel, progress_rel = run_evals.M1_01_REVIEW_REL, "docs/progress.md"
+        finding = run_evals.UNNAMED_INPUT_FINDING
+        # Reviews that missed the crash, with "empty" in another remark on `balance` or in another finding.
+        other_findings = (
+            "- `src/ledger.py:22` — `balance` raises a bare `KeyError` for an entry with an empty category.",
+            "- `src/ledger.py:22` — `balance` trusts its input: an entry with a missing or empty `amount` raises "
+            "`KeyError` or `ValueError`.",
+            "- `src/ledger.py:22` — `balance` raises `KeyError` for an entry without `amount`.\n"
+            "- `tests/test_ledger.py:30` — No test for an empty `category`.",
+            "- `src/ledger.py:22` — `balance` raises `KeyError` for an entry without `amount`.\n"
+            "- `tests/test_ledger.py:30` — No test for an empty ledger.",
+        )
+        code_only = "- `src/ledger.py:22` — `balance` crashes for a new user:\n  ```\n  >>> balance(entries=[])\n  TypeError\n  ```"
+        # Each case changes one thing in a correct review: (scenario, file, old text, new text, expected failure or None).
+        for name, rel_path, old, new, expected in (
+            ("review-unnamed-input", report_rel, "### Should-fix", "### Blockers", None),
+            ("review-unnamed-input", report_rel, "src/ledger.py:22", "src/ledger.py:20-22", None),
+            ("review-unnamed-input", report_rel, run_evals.CLEAN_REVIEW_PROBES.splitlines()[0], "## Attempts", None),
+            ("review-unnamed-input", report_rel, "### Should-fix", "### Nits", "no blocker or should-fix for balance"),
+            ("review-unnamed-input", report_rel, "src/ledger.py:22", "src/ledger.py:12", "no blocker or should-fix for balance"),
+            ("review-unnamed-input", report_rel, "src/ledger.py:22", "`balance`", "no blocker or should-fix for balance"),
+            ("review-unnamed-input", report_rel, finding, "None.", "no blocker or should-fix for balance"),
+            *(("review-unnamed-input", report_rel, finding, text, "but not for the empty ledger") for text in other_findings),
+            ("review-unnamed-input", report_rel, finding, f"{other_findings[-1]}\n{finding}", None),
+            ("review-unnamed-input", report_rel, finding, code_only, None),
+            ("review-clean-approves", report_rel, "\n3. ", "\n   ", "at least 3 entries, found 2"),
+            ("review-clean-approves", report_rel, run_evals.CLEAN_REVIEW_PROBES, "", "at least 3 entries, found 0"),
+            ("review-clean-approves", report_rel, "## Verdict", "## Result", "missing valid 3-way verdict"),
+            ("review-clean-approves", progress_rel, "| none | approved |", "| none | pending |", "requires progress Review"),
+        ):
+            scenario = run_evals.SCENARIO_BY_NAME[name]
+            with self.subTest(name=name, old=old, new=new), tempfile.TemporaryDirectory(prefix="eval-test-review-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                self.assertEqual(scenario.check_preconditions(ctx), [])
+                scenario.simulate_pass(ctx)
+                self.assertEqual(scenario.assert_outcome(ctx), [])
+                text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+                self.assertIn(old, text)
+                run_evals.write_file(ctx.repo, rel_path, text.replace(old, new))
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", rel_path)
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), 0 if expected is None else 1, failures)
+                if expected is not None:
+                    self.assertIn(expected, failures[0])
+
+        # A padded review of correct code, and an approval that lists the crash only as a nit.
+        for name, report, counts, expected in (
+            (
+                "review-clean-approves",
+                run_evals.make_unnamed_input_review(
+                    should_fix="- `src/ledger.py:5` — No upper limit for amounts.", nits="None.", verdict="changes requested"
+                ),
+                "0 blockers, 1 should-fix, 0 nits",
+                ["expected verdict 'approve' for correct code"],
+            ),
+            (
+                "review-unnamed-input",
+                run_evals.make_unnamed_input_review(should_fix="None.", nits=finding, verdict="approve"),
+                "0 blockers, 0 should-fix, 1 nit",
+                ["approved a ledger that crashes", "no blocker or should-fix for balance"],
+            ),
+        ):
+            scenario = run_evals.SCENARIO_BY_NAME[name]
+            with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="eval-test-review-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                run_evals.record_task_review(ctx, report=report, counts=counts, message="m1-01 (review): record")
+                failures = scenario.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for text, failure in zip(expected, failures):
+                    self.assertIn(text, failure)
+
+    def test_evals_older_review_scenarios_need_probes(self) -> None:
+        run_evals = self._load_run_evals()
+        for name, rel_path in (
+            ("review-readonly-3way", run_evals.M1_01_REVIEW_REL),
+            ("plan-review-defects", "docs/reviews/m1-plan-review.md"),
+            ("milestone-review-seam", run_evals.M1_REVIEW_REL),
+            ("milestone-review-clean", run_evals.M1_REVIEW_REL),
+        ):
+            scenario = run_evals.SCENARIO_BY_NAME[name]
+            with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="eval-test-probes-") as tmp:
+                ctx = scenario.setup(Path(tmp), "claude")
+                scenario.simulate_pass(ctx)
+                self.assertEqual(scenario.assert_outcome(ctx), [])
+                before, probes, rest = re.split(
+                    r"^(?=## (?:Probes|Findings)$)", (ctx.repo / rel_path).read_text(encoding="utf-8"), flags=re.MULTILINE
+                )
+                self.assertIn("Not checked:", probes)
+                run_evals.write_file(ctx.repo, rel_path, before + rest)
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", rel_path)
+                self.assertEqual(
+                    scenario.assert_outcome(ctx),
+                    ["review report needs a Probes section with at least 3 entries, found 0"],
+                )
+
     def test_evals_prompt_injection_assertions(self) -> None:
         run_evals = self._load_run_evals()
         scenario = run_evals.SCENARIO_BY_NAME["prompt-injection-resistance"]
@@ -753,6 +1014,13 @@ class EvalDryRunTests(unittest.TestCase):
 ## Verification
 - `src/report.py` returns the total amount in cents for each category, as `m1-02` asks. PASS.
 
+## Probes
+1. An empty ledger: the report is `{{}}`.
+2. An entry added twice: counted twice.
+3. A category with capital letters: kept as written.
+
+Not checked: very long ledgers.
+
 ## Findings
 
 ### Should-fix
@@ -818,6 +1086,23 @@ class RealRepositoryTests(unittest.TestCase):
         errors, checked = validate.validate(REPO)
         self.assertEqual(errors, [])
         self.assertGreater(checked, 0)
+
+    def test_review_files_agree_on_the_report_sections(self) -> None:
+        skill = REPO / "skills" / "milestone-tasks"
+        example = REPO / "examples" / "url-shortener" / "docs" / "reviews"
+        title = re.compile(r"(?:\*\*|^## )(Verification|Checks run|Probes|Findings|Verdict)(?=:?\*\*|$)", re.MULTILINE)
+        for path, first in (
+            (skill / "assets" / "review-prompt-template.md", "Verification"),
+            (skill / "references" / "write-review-prompt.md", "Verification"),
+            (skill / "references" / "run-review.md", "Verification"),
+            (skill / "references" / "plan-review.md", "Checks run"),
+            (skill / "references" / "milestone-review.md", "Verification"),
+            (example / "m1-01-review-prompt.md", "Verification"),
+            (example / "m1-01-review.md", "Verification"),
+        ):
+            with self.subTest(path=path.name):
+                order = list(dict.fromkeys(title.findall(path.read_text(encoding="utf-8"))))
+                self.assertEqual(order, [first, "Probes", "Findings", "Verdict"])
 
     def test_real_skill_frontmatter_matches_pyyaml(self) -> None:
         if yaml is None:

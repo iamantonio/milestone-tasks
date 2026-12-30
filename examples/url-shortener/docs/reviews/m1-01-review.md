@@ -8,6 +8,14 @@ Illustrative review of `git diff 7d3e0b1..a4f91c2` against `docs/design.md`, `do
 - `pytest -q tests/test_storage.py -k wal` passed 1 test confirming WAL mode.
 - `grep -nE 'execute\(f|%s|\.format\(' src/shorty/storage.py` returned no matches. Manual inspection of every SQL call in that file confirmed that it binds input values with `?` placeholders.
 
+## Probes
+1. Called `init_db()` a second time on a database that already held a link, as every restart does. `get_stats` still returned the link and its click count.
+2. Called `resolve_and_count` 100 times from each of 8 threads for the same code. `get_stats` reported 800 clicks, and no call raised `database is locked`.
+3. Called `resolve_and_count` with a code that was never created, as a mistyped link does. It returned `None`, and the clicks of the existing link didn't change.
+4. Passed `HTTPS://Example.com/Path` to `validate_url`. It was accepted, and the path kept its capital letter.
+
+Not checked: a full disk, and two server processes writing to the same database file.
+
 ## Findings
 
 ### Blockers

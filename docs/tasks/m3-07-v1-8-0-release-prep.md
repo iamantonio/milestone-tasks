@@ -1,6 +1,7 @@
 # m3-07: Prepare v1.8.0 release
 
-**Status:** todo
+**Status:** done
+**Base:** 5bb5a53
 **Depends on:** m3-01, m3-02, m3-03, m3-04, m3-05, m3-06
 
 ## Goal
@@ -27,12 +28,12 @@ Out of scope:
 - Produces: release-ready `1.8.0` tree and exact owner-run publish commands in `docs/progress.md`.
 
 ## Acceptance criteria
-- [ ] `plugin.json`, `.claude-plugin/plugin.json`, and `skills/milestone-tasks/SKILL.md` (`metadata.version`, quoted string) all report version `1.8.0`, and `CHANGELOG.md` has an accurate `## 1.8.0` section covering `m3-01` through `m3-06`.
-- [ ] `SECURITY.md` lists `1.8.x` and `1.7.x` as supported (`< 1.7.0` unsupported) and accurately describes the current skill (including role routing and plan review, with no stale shadow-mode claims).
-- [ ] `README.md`'s repository tree, command table, workflow diagram, and `examples/url-shortener/` are mutually consistent with all `m3` changes.
-- [ ] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v`, and `python3 evals/run_evals.py --dry-run` all pass with exit 0; `wc -c skills/milestone-tasks/SKILL.md` is strictly under 8,000 bytes.
-- [ ] If `claude` CLI is installed locally, `claude plugin validate .` exits 0 (otherwise record `[unverified]` with reason).
-- [ ] No `v1.8.0` tag or GitHub release is created (`git tag -l v1.8.0` is empty); `docs/progress.md` lists exact owner-run publish commands.
+- [x] `plugin.json`, `.claude-plugin/plugin.json`, and `skills/milestone-tasks/SKILL.md` (`metadata.version`, quoted string) all report version `1.8.0`, and `CHANGELOG.md` has an accurate `## 1.8.0` section covering `m3-01` through `m3-06`.
+- [x] `SECURITY.md` lists `1.8.x` and `1.7.x` as supported (`< 1.7.0` unsupported) and accurately describes the current skill (including role routing and plan review, with no stale shadow-mode claims).
+- [x] `README.md`'s repository tree, command table, workflow diagram, and `examples/url-shortener/` are mutually consistent with all `m3` changes.
+- [x] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v`, and `python3 evals/run_evals.py --dry-run` all pass with exit 0; `wc -c skills/milestone-tasks/SKILL.md` is strictly under 8,000 bytes.
+- [x] If `claude` CLI is installed locally, `claude plugin validate .` exits 0 (otherwise record `[unverified]` with reason).
+- [x] No `v1.8.0` tag or GitHub release is created (`git tag -l v1.8.0` is empty); `docs/progress.md` lists exact owner-run publish commands.
 
 ## Review focus
 - Every bullet in `CHANGELOG.md`'s `1.8.0` entry matches actual commits since `v1.7.0` (no unshipped claims, no omitted breaking/behavioral changes such as removing shadow TSV logging).

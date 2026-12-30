@@ -1,6 +1,6 @@
 # Milestone 4 Progress Archive
 
-Archived detailed dated entries for Milestone 4 (`m4-01` through `m4-07`, including the plan reviews, task reviews and fixes), moved from [docs/progress.md](../progress.md). See the Milestone 4 summary in [docs/progress.md](../progress.md#log) and the shared decisions in [docs/m4-design.md](../m4-design.md).
+Archived detailed dated entries for Milestone 4 (`m4-01` through `m4-07`, including the plan reviews, task reviews and fixes, and the milestone review with its fix), moved from [docs/progress.md](../progress.md). See the Milestone 4 summary in [docs/progress.md](../progress.md#log) and the shared decisions in [docs/m4-design.md](../m4-design.md).
 
 ### 2026-12-30 — Milestone 4 planned
 - Split `m4` into 7 dependency-ordered tasks under `docs/tasks/`, targeting `v1.9.0`. The user approved five changes from a comparison with seven similar projects; [m4-design.md](../m4-design.md) holds the findings, the shared decisions (D1 to D6) and the constraints.
@@ -406,3 +406,25 @@ Archived detailed dated entries for Milestone 4 (`m4-01` through `m4-07`, includ
   - Criterion 6: `claude plugin validate .` -> `Validation passed`, exit 0.
   - Criterion 7: still `[unverified]`. The user hasn't approved paid model calls.
   - Criterion 8: `git tag -l v1.9.0` and `git ls-remote --tags origin v1.9.0` -> no output; `gh release view v1.9.0` -> `release not found`. The owner's steps are above.
+
+### 2026-12-30 — m4 milestone review
+- Reviewed `d7e7a2e..fca2b42`, the whole of the closed milestone, at the owner's request: 0 blockers, 5 should-fix, 1 nit. Verdict: changes requested ([full review](../reviews/m4-review.md)). `m4` stays closed.
+
+### 2026-12-30 — m4 (milestone fix)
+- **Range:** from `5e54c6e` to the `m4 (milestone fix):` commit that adds this entry. Fixed blockers: none (the [review](../reviews/m4-review.md) lists none), so no re-review.
+- **Should-fix 1 (decisions during the tasks):** a milestone review leaves out what a `Decisions:` line in the task files or log entries records, such as a failing test the user accepted, and names it in the report with the user's words. A decision covers only what it names. A milestone fix never undoes one: it defers such a `should-fix` and disputes such a `blocker`. The closing summary lists what the user accepted.
+  - **Different from the suggestion:** a failure counts as older only if it was there at the start of the milestone's range. The review suggested accepting any failure that a task saw at its own base. An earlier task of the same milestone may have caused that one, and then it is what this review has to find.
+- **Should-fix 2 (limits in a `run`):** every subagent gets the user's limits for the run, word for word, and they win over the **Finish rule**. What they rule out isn't expected, retried or counted as failed. If the next step needs it, such as the merge of a pull request, the run stops there. The final report names what was left undone.
+- **Should-fix 3 (questions from a fix):** `run.md` passes the user's answer on to the task or fix that asked. A milestone fix does the rest first, commits an `m<N> (checkpoint)` entry and then asks. The answer goes on a `Decisions:` line in that entry. The checkpoint isn't a milestone fix for the fix limit, and it keeps the previous head and the user's yes to another fix. `next`, `plan` and `status` name the open question.
+- **Should-fix 4 (assumptions):** the milestone review lists the unconfirmed ones next to its checks, and so do the closing summary and the final report of `run`. `plan` doesn't take one for an answer, even if the code already follows it. For a closed milestone, the user's answer goes to `plan m<N+1>`.
+- **Should-fix 5 (branch of a plan):** under a pull request rule, `plan` and the plan review switch to the updated target branch first, and stop if that isn't possible. The plan review then looks at the status table again. Both print the push that has to come before the first task, and `plan` also says what to do if the branch takes only pull requests. `plan` reads the row of a milestone review from its review branch if that isn't merged.
+- **Nit 1 (record of a closed milestone):** when such a review settles, its entries move to the existing archive and the summary is corrected in place. Done here for `m4`: this entry, the one above and the summary in [progress.md](../progress.md).
+- **Pull request #26:** the Codex review of `5e54c6e` has no findings.
+- **Files changed:** `skills/milestone-tasks/references/` (`closeout.md`, `fix.md`, `milestone-review.md`, `plan.md`, `plan-review.md`, `run.md`, `status.md`, `task.md`), `tests/test_validate.py`, `README.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/progress.md`, `docs/archive/m4-progress.md`. All were in the scope of a task of `m4`.
+- **Test first:** the findings are about instructions, which no test can run. One new test, `test_mode_files_repeat_shared_rules_word_for_word`, guards the two rules that three files each repeat. Before the edits -> `FAILED (failures=1)`, `'m<N> (checkpoint)' not found`; now -> `OK`.
+- **Failure scenarios, before and after:**
+  - Should-fix 5, in throwaway repositories with a bare remote and squash merges. Old order: `git pull --ff-only` after `m1-01` -> exit 128; a branch for `m2-01` cut from the updated `main` has no spec; the status table of an old `main` still says `todo`. New order: exit 0, the spec is there, and the table says `done`. On a `main` that rejects direct pushes, the printed fallback works, and after its squash merge `git pull --ff-only` -> exit 0.
+  - Should-fix 3, in a throwaway repository. Before: `git status --short` lists the half-done fix, so `run` refuses to start. With the checkpoint: empty, 0 milestone fixes counted by commit or by entry, and after the answer the range from the recorded previous head holds both commits.
+  - Should-fix 1, 2 and 4 and the nit: each scenario of the review was followed through the new text by hand. No agent has followed it.
+- **Verified after the last edit:** `python3 -m unittest`, run by class and method at the same time -> 91 tests, all `OK`; `python3 scripts/validate.py` -> `Validation passed (103 markdown files checked).`; `python3 evals/run_evals.py --dry-run` -> 15 of 15 passed, also with `--agent codex`; `claude plugin validate .` -> `Validation passed`. Failures: none. `SKILL.md` is unchanged (7,808 bytes). There is no build command.
+- **Open items:** the live evals are still `[unverified]`, because the owner hasn't approved paid model calls. No scenario covers the rules added here.

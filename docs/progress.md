@@ -26,7 +26,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | fixes applied |
 | m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | done | m4-01 | approved |
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | done | m4-02 | fixes applied |
-| m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | done | m4-03 | pending |
+| m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | done | m4-03 | changes requested |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | todo | m4-04 | — |
 | m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | todo | m4-05 | — |
 | m4-07 | [Prepare v1.9.0 release](tasks/m4-07-v1-9-0-release-prep.md) | todo | m4-01, m4-02, m4-03, m4-04, m4-05, m4-06 | — |
@@ -323,3 +323,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - `m4-06`: the default check of the tests is in the template, `write-review-prompt.md` and step 4 of `run-review.md`; the example prompt copies the template but is out of that task's scope. In `next-task-handoff`, the `m1-01` entry of the fixture now quotes a passing run, so the new check must read only the `m1-02` entry.
   - `m4-07`: there are no counts from this task, so the changelog and README can't claim better review results. A review with probes can take longer than the default 300 s; use `--timeout`.
 - **Open items:** no agent has followed the new instructions yet. `fix <task id>` records a pasted approval without looking for its Probes section; `fix.md` isn't in this task's scope, and the prompt that such a reviewer gets does ask for one.
+
+### 2026-12-30 — m4-04 review
+- Reviewed `1130684..669fa72` (PR #22): 0 blockers, 1 should-fix, 3 nits. Verdict: changes requested ([full review](reviews/m4-04-review.md)).

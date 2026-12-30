@@ -25,7 +25,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
 | m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | fixes applied |
 | m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | done | m4-01 | approved |
-| m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | done | m4-02 | pending |
+| m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | done | m4-02 | changes requested |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | todo | m4-04 | — |
 | m4-06 | [Require a failing test first and the full suite last](tasks/m4-06-test-first-full-suite.md) | todo | m4-05 | — |
@@ -263,3 +263,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - `m4-05`: step 1 of `plan.md` now has the stop for an unfinished milestone review. The other step numbers didn't change.
   - `setup_finished_m1` in `evals/run_evals.py` builds a milestone with two approved tasks and takes the code of the second one.
 - **Open items:** no agent has followed the new instructions yet, because the live evals weren't run. No scenario covers `fix m<N>`, the fix limit, an accepted blocker, the new `next` and `plan` answers, or a `run` that reaches the milestone review. A review that takes longer than the default 300 s needs `--timeout`.
+
+### 2026-12-30 — m4-03 review
+- Reviewed `bb84ad3..2321622` (PR #20): 0 blockers, 2 should-fix, 3 nits. Verdict: changes requested ([full review](reviews/m4-03-review.md)).

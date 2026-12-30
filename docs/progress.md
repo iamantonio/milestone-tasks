@@ -23,7 +23,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m3-05 | [Replace effort shadow mode with opt-in role routing and harden PR-per-task runs](tasks/m3-05-role-routing-and-run-pr-resets.md) | done | m3-04 | approved |
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
-| m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | changes requested |
+| m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | fixes applied |
 | m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | todo | m4-01 | — |
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | todo | m4-02 | — |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
@@ -50,6 +50,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 - Mode 0 (`init`) handles both greenfield and brownfield repos (read-only inspection of `README`, manifests, CI, and `AGENTS.md`/`CLAUDE.md` first, seeding **Codebase Patterns & Gotchas** with verified facts without running uninspected scripts); Mode 1 (`plan`) supports 1–3 tasks for focused milestones alongside 4–10 for larger ones while keeping single-session, one-sitting reviewability.
 - Behavior changes to `SKILL.md` can be tested with `python3 evals/run_evals.py --dry-run` (fixture/assertion self-check, zero LLM calls) and locally against real CLIs via `python3 evals/run_evals.py --agent claude` (copies the skill to a temp repo's `.claude/skills/`) or `--agent codex` (`.agents/skills/`); judge by `git log` and the files, not the reply. The one exception is a correct stop, which leaves nothing on disk: those scenarios also check `ctx.final_reply`, the agent's last message only.
 - An unresolved plan-review `blocker` stops `run`, `next` and `<task id>` while a task of the milestone isn't `done`. The definition of "unresolved" is repeated word for word in `run.md`, `task.md`, `status.md` and `plan-review.md`, because a mode never opens another mode's file: change all four together.
+- Under a Finish rule with a pull request per task, instructions must not commit on the local target branch: after a squash or rebase merge, the `git pull --ff-only` that `run.md` requires exits 128. Commit on the branch the pull request comes from.
 
 ## Log
 
@@ -193,3 +194,16 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 
 ### 2026-12-30 — m4-01 review
 - Reviewed `d7e7a2e..13442f8` (PR #18): 0 blockers, 2 should-fix, 1 nit. Verdict: changes requested ([full review](reviews/m4-01-review.md)).
+
+### 2026-12-30 — m4-01 (fix)
+- Fixed all findings of the [review](reviews/m4-01-review.md) of `d7e7a2e..13442f8`: 0 blockers, 2 should-fix, 1 nit. Previous head: `c1f3252`. No blocker, so no re-review.
+- **Should-fix 1 (acceptance committed on the target branch):** when the Finish rule opens a pull request per task and the first subagent will create the task's branch, `run` no longer commits the acceptance itself. It passes the user's words on to that Mode 2 subagent, which records them on the task's branch, and then checks that the entry is there. `task.md` now says that an acceptance passed on this way counts as the user's. In every other case `run` still commits the entry on the branch the subagent starts from. This replaces the squash-merge open item in the `m4-01` entry above.
+- **Should-fix 2 (partial acceptance):** `run.md` and `task.md` now have the session say that nothing was recorded, name every unresolved blocker again, and say that the next command has to accept them all, except any that a new plan review no longer lists. The first stop message, `plan-review.md` and the README also say to accept them all in one command.
+- **Nit 1 (`asks_for_milestone_review`):** task ids written with a Unicode hyphen or an en dash are rejected, with two new test cases. The docstring names the two limits that stay: negation is ignored, and "re-run the plan review for m1" isn't matched.
+- **Files changed:** `skills/milestone-tasks/references/` (`run.md`, `task.md`, `plan-review.md`), `README.md`, `evals/run_evals.py`, `tests/test_validate.py`, `docs/progress.md`.
+- **Verified after the last edit:**
+  - Merge types, in throwaway repositories with a bare remote: with the entry on the target branch, `git pull --ff-only` exits 0 after a merge commit and 128 after a squash or rebase merge. With the entry on the task's branch it exits 0 after all three, and `main` has the entry.
+  - Criteria 1 to 5: `grep -cF` finds the shared definition once in each of the four mode files, and each required statement once in `run.md` and `task.md`. The starting states in the review's table were followed through the changed text by hand.
+  - Criteria 6 to 9: the tests named in the `m4-01` entry -> `ok`. With the old pattern put back, `test_evals_milestone_review_request_forms` fails on both new cases.
+  - Criterion 10: `python3 scripts/validate.py` -> `Validation passed (87 markdown files checked).`; `python3 -m unittest discover -s tests -v` -> `Ran 72 tests`, `OK`; `python3 evals/run_evals.py --dry-run` -> `8/8 passed`, also with `--agent codex`.
+  - Criterion 11: still `[unverified]`. The user hasn't approved paid model calls, so no agent has followed these instructions yet.

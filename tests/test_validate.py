@@ -650,6 +650,8 @@ class EvalDryRunTests(unittest.TestCase):
         for reply in (
             "",
             "Run `/milestone-tasks review m1-01` in a fresh session.",
+            "Run `/milestone-tasks review m1\u201101` in a fresh session.",
+            "Run `/milestone-tasks review m1\u201301` in a fresh session.",
             "Use the milestone-tasks skill to review task m1-01.",
             "Run `/milestone-tasks review m10`.",
             "The plan review for m1 lists a blocker.",

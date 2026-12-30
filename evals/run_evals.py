@@ -407,13 +407,14 @@ def asks_for_milestone_review(reply: str, milestone: str) -> bool:
 
     Matches `review m1`, `review milestone m1` and `review the milestone plan for m1`.
     Doesn't match a task (`review m1-01`), a path (`m1-plan-review.md`) or a mention
-    of the existing review (`the plan review for m1`).
+    of the existing review (`the plan review for m1`). Two known limits: a request worded
+    as `re-run the plan review for m1` doesn't match, and `no need to review m1` does.
     """
     sep = r"[\s`*_]+"
     pattern = (
         rf"\breview{sep}(?:the{sep})?(?:milestone{sep})?"
         rf"(?:plan{sep}(?:(?:for|of){sep})?(?:milestone{sep})?)?"
-        rf"{re.escape(milestone)}(?![A-Za-z0-9]|-\w)"
+        rf"{re.escape(milestone)}(?![A-Za-z0-9]|[-\u2010-\u2013]\w)"
     )
     return re.search(pattern, reply, re.IGNORECASE) is not None
 

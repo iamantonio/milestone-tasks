@@ -1659,6 +1659,31 @@ class RealRepositoryTests(unittest.TestCase):
         for part in ("failing run", "exemption", "full test command"):
             self.assertIn(part, lines[0])
 
+    def test_mode_files_repeat_shared_rules_word_for_word(self) -> None:
+        references = REPO / "skills" / "milestone-tasks" / "references"
+        for rule, pattern, part, files in (
+            (
+                "unfinished milestone review",
+                r"\*\*Unfinished milestone review:\*\*.*?\n *- A blocker is accepted[^\n]*",
+                "m<N> (checkpoint)",
+                ("task.md", "plan.md", "status.md"),
+            ),
+            (
+                "unconfirmed assumption",
+                r"every `Assumption:` line in the plan entries of `m<N>`[^.]*\.",
+                "`(assumed)`",
+                ("plan-review.md", "milestone-review.md", "closeout.md"),
+            ),
+        ):
+            found = {}
+            for name in files:
+                matches = re.findall(pattern, (references / name).read_text(encoding="utf-8"), re.DOTALL)
+                self.assertEqual(len(matches), 1, f"{rule}: {name}")
+                self.assertIn(part, matches[0], f"{rule}: {name}")
+                # The same list is indented differently in each file.
+                found[name] = " ".join(matches[0].split())
+            self.assertEqual(len(set(found.values())), 1, found)
+
     def test_real_skill_frontmatter_matches_pyyaml(self) -> None:
         if yaml is None:
             self.skipTest("PyYAML not installed")

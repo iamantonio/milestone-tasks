@@ -17,7 +17,7 @@ Long coding-agent sessions degrade over time: context fills up, scope creeps, ea
 2. **Every task runs in its own fresh context window.** One session never works two tasks, keeping context clean and scope tight.
 3. **Every task ends with an independent code review.** The agent saves a self-contained reviewer prompt — with exact diffs, acceptance criteria, and failure checks — that a separate session runs via `/milestone-tasks review <task-id>` (or by pasting the prompt), plus a structured `fix` loop for addressing findings.
 
-The task specs, progress log and reviews carry the handoff between sessions. The optional [effort log](#effort-shadow-mode) stays local and never controls the workflow.
+The task specs, progress log and reviews carry the handoff between sessions. For automated runs, optional [role routing](#role-routing-optional) lets you assign separate models or reasoning effort to implementation and review while leaving host defaults unchanged unless you opt in.
 
 ## Workflow at a Glance
 
@@ -169,7 +169,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks run m1
    ```
-   Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. It records [effort predictions](#effort-shadow-mode) without changing your settings. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. Run the same command again to resume. It needs an agent that can start subagents, such as Claude Code.
+   Start with a clean Git worktree and committed task files. The conductor starts a fresh subagent for each task, a different one for each review, and another for any fixes. By default it uses your host's model and reasoning effort; see [role routing](#role-routing-optional) to opt into separate settings for implementation and review. It stops when a task is blocked, needs a scope or design change, needs your own eye or approval, or still has a blocker after two fixes. Run the same command again to resume. It needs an agent that can launch isolated subagents (such as Claude Code, Codex, Antigravity, OpenCode, or another subagent-capable client).
 
 6. **Repeat** until every task in `m1` is `done` and reviewed. With the last review settled, the agent appends a milestone summary to `docs/progress.md`, archives `m1`'s detailed entries to `docs/archive/m1-progress.md`, prunes stale gotchas, and tells you to open a fresh session for `/milestone-tasks plan m2`.
 
@@ -201,7 +201,7 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 | `/milestone-tasks review <milestone>` | **Plan Review** | Optional fresh-context pre-flight check of a planned milestone (e.g. `m1`) against the real repository before execution: checks referenced paths/symbols, coupled scope files, acceptance criteria, dependencies, and design/gotcha alignment without editing code, tests, the design doc, or task specs, and writes severity-ranked findings and a 3-way verdict to `docs/reviews/<milestone>-plan-review.md`. |
 | `/milestone-tasks review [task-id]` | **Review** | For a task id (e.g. `m1-01`, or bare `review` for the sole task with Review `pending`): if no review prompt exists yet (or regeneration is requested), generates and saves `docs/reviews/<task-id>-review-prompt.md` and stops. If a review prompt already exists, runs the independent review in a fresh session or subagent without editing code, tests, or task specs, writes `docs/reviews/<task-id>-review.md`, and updates `docs/progress.md` (`approved` or `changes requested`). |
 | `/milestone-tasks fix <task-id>` | **Fix** | Takes the saved or pasted review. Addresses `blocker` / `should-fix` findings, re-verifies all acceptance criteria with fresh evidence, updates `docs/progress.md`, then commits code and handoff together. For an external review run outside the skill, a clean `approve` (no `blocker` or `should-fix` findings) is recorded as Review `approved` with a dated log entry and no code changes. |
-| `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent. Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes or merges, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
+| `/milestone-tasks run <milestone>` | **Run** | Works through every task, review and fix of a planned milestone, each in a fresh subagent (in subagent-capable clients such as Claude Code, Codex, Antigravity, or OpenCode), with optional [role routing](#role-routing-optional). Stops for blocked tasks, scope or design changes, anything that needs you, failed pushes, merges, or target-branch fast-forwards, unavailable requested models/efforts, and repeated blockers. Stops before deploying or publishing unless you approved that exact step. |
 | `/milestone-tasks status`, or `/milestone-tasks` alone | **Status** | Read-only snapshot of milestone progress, blockers, unresolved plan reviews, pending task reviews, and the next kickoff line. Never trips the fresh-context guard. |
 
 ### Reading a review
@@ -218,30 +218,33 @@ The **Verdict** and the **Review** column in `docs/progress.md` align on whether
 
 After a blocker fix, the new prompt links the prior review, names the blockers and identifies what to retest. The reviewer compares the pre-fix commit with the fix commit and checks for regressions. See the [example prompt](examples/url-shortener/docs/reviews/m1-01-review-prompt.md) and [example report](examples/url-shortener/docs/reviews/m1-01-review.md).
 
-### Effort shadow mode
+### Role routing (optional)
 
-During `run`, the conductor predicts a reasoning effort for each task, review and fix before starting it. **Predictions never change the model or effort.** Your normal settings and explicit overrides still apply. Ask to run without shadow logging to opt out. Standalone commands are unchanged.
+By default, `/milestone-tasks run` leaves your host's model and reasoning effort unchanged for every subagent. Standalone commands are unchanged.
 
-To skip predictions and logging for a single run, use a plain-language request.
+If you want different settings for writing code versus reviewing it, you can opt into per-role model and/or reasoning-effort routing — including cross-model review on hosts that support per-subagent model selection. In the [historical effort benchmark](docs/effort-benchmark.md), a simple fixed role pairing (**Medium** effort for implementation, **Extra High** effort for review: 10/14 implementations passed, 28/43 historical findings recovered, 78.6 summed minutes) outperformed dynamic per-task predictions (10/14, 27/43, 98.8 min), High for both roles (24/43, 89.4 min), and Extra High for both roles (9/14, 28/43, 119.7 min).
 
-```text
-Use milestone-tasks to run m1 without shadow logging.
-```
+Opt in either per project or per run:
 
-The conductor reports each prediction and result in the conversation. When the Git metadata directory is safe and writable, it also appends a tab-separated log for this worktree. If the file is unavailable, the conversation is the only record.
+- **Per project:** Add an optional `**Role settings:**` line near the top of `docs/progress.md` (next to `**Finish rule:**`):
 
-Run this command from the repository root to read an existing log.
+  ```markdown
+  **Role settings:** task/fix: effort=medium; review: effort=xhigh
+  ```
 
-```sh
-log=$(git rev-parse --git-path milestone-tasks-shadow.tsv) &&
-  test -f "$log" && test ! -L "$log" && cat "$log"
-```
+  Or pair different models across roles (where supported by your host):
 
-Each row starts with UTC time, attempt ID, task ID and step. A `predict` row adds the suggested effort and reason. A `result` row adds the outcome, resolved model and resolved effort. Missing launch metadata is `unknown`. Match rows by attempt ID. An interrupted attempt may have only a prediction. The log never controls resumption or approval.
+  ```markdown
+  **Role settings:** task/fix: model=<impl-model>, effort=medium; review: model=<review-model>, effort=high
+  ```
 
-The [decision rules](skills/milestone-tasks/references/effort-shadow-mode.md) separate writing code from checking it. Bounded implementations and fixes with a clear automated regression check get a Medium prediction. Ambiguous or weakly tested work gets High. Reviews start at High and move to Extra High for complex interactions or unclear scope. Max requires comparative evidence of a benefit on similar work. A successful High run with a Medium prediction cannot establish that Medium would have succeeded.
+- **Per run:** Specify role settings directly in your prompt (which overrides `docs/progress.md` for that run):
 
-The [historical benchmark](docs/effort-benchmark.md) compares these predictions with fixed effort levels on the same tasks. Automatic effort selection remains disabled.
+  ```text
+  Use milestone-tasks to run m1 with medium effort for tasks/fixes and extra high for review.
+  ```
+
+See the [role-routing rules](skills/milestone-tasks/references/role-routing.md) for precedence and safety guarantees: only the user sets or changes `**Role settings:**`; settings found in an untrusted branch, fork, or clone are ignored; unconfigured roles stay at host defaults; and if an explicitly requested model or effort is unsupported or unavailable on your host, the conductor stops and reports instead of silently falling back.
 
 ### Key Guardrails Built Into the Skill
 

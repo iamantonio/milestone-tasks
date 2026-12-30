@@ -156,7 +156,7 @@ Here is a typical cycle across fresh sessions:
    ```text
    /milestone-tasks review m1-01
    ```
-   - Because `docs/reviews/m1-01-review-prompt.md` already exists, the agent runs the independent review without editing source code, tests, or task specs, writes severity-ranked findings (`blocker`, `should-fix`, `nit`) and a verdict to `docs/reviews/m1-01-review.md`, updates `docs/progress.md` (`approved` on a clean approval, including deferred nits, or `changes requested` for blockers or should-fix items), and commits only those doc/review updates.
+   - Because `docs/reviews/m1-01-review-prompt.md` already exists, the agent runs the independent review without editing source code, tests, or task specs, writes severity-ranked findings (`blocker`, `should-fix`, `nit`) and a verdict (`approve`, `changes requested`, or `approve once the blockers are fixed`) to `docs/reviews/m1-01-review.md`, updates `docs/progress.md` (`approved` on a clean approval, including deferred nits, or `changes requested` for blockers or should-fix items), and commits only those doc/review updates.
    - If `docs/reviews/m1-01-review-prompt.md` does not exist yet (or you ask to regenerate it), the same command writes and saves the prompt and stops so a fresh session can run the review.
    - If `blocker` or `should-fix` findings are reported (or if you ran the review outside the skill by pasting `docs/reviews/m1-01-review-prompt.md`), open a fresh session and run:
      ```text
@@ -206,12 +206,12 @@ The commands below are written with `/milestone-tasks`; swap in your prefix. Wit
 
 The [review prompt](skills/milestone-tasks/assets/review-prompt-template.md) defines the scope, the change to inspect and the checks to run. The reviewer leaves source files, tests and task specs untouched. For each acceptance check, **Verification** gives the command and result or marks it `[unverified]` with a reason. **Findings** groups issues by severity, with a verified file and line, a failure scenario and a suggested fix.
 
-The **Verdict** depends on blockers. The **Review** column in the progress log also accounts for should-fix findings.
+The **Verdict** and the **Review** column in `docs/progress.md` align on whether changes are needed: only a clean review gets `approve` (Review `approved`); should-fix items without blockers get `changes requested` (fixed without a second review); blockers get `approve once the blockers are fixed` (Review `changes requested`, fixed and then re-reviewed).
 
 | Findings | Verdict | Review | Next step |
 | --- | --- | --- | --- |
 | None or nits only | `approve` | `approved` | Record deferred nits and continue. |
-| Should-fix items without blockers | `approve` | `changes requested` | Run `fix` and recheck the acceptance criteria. |
+| Should-fix items without blockers | `changes requested` | `changes requested` | Run `fix` and recheck the acceptance criteria (no re-review required). |
 | One or more blockers | `approve once the blockers are fixed` | `changes requested` | Run `fix`, then review the fix in a fresh session. |
 
 After a blocker fix, the new prompt links the prior review, names the blockers and identifies what to retest. The reviewer compares the pre-fix commit with the fix commit and checks for regressions. See the [example prompt](examples/url-shortener/docs/reviews/m1-01-review-prompt.md) and [example report](examples/url-shortener/docs/reviews/m1-01-review.md).
@@ -249,7 +249,7 @@ The [historical benchmark](docs/effort-benchmark.md) compares these predictions 
 - **Committed plans:** Planning commits the task files, so a new clone or worktree can start any task.
 - **One finish rule per project:** A `**Finish rule:**` line at the top of `docs/progress.md` says whether finished work is only committed, or also pushed, opened as a pull request, or merged. Rules in your `CLAUDE.md` or `AGENTS.md` win. The default is commit only. Fixes for `should-fix` findings are merged without a second review; only a fixed `blocker` gets one. If pushing to a branch deploys it, say in the rule whether you approve that.
 - **Mid-task checkpointing:** If a task hits context limits or an external blocker halfway through, the agent keeps status `in progress` (or `blocked`), writes a checkpoint note to `docs/progress.md`, commits it with the work so far (if allowed), and hands off cleanly to a fresh session.
-- **Independent, zero-context code review:** Every review prompt includes the exact diff command, required reading, copied acceptance criteria, quoted design constraints, a standard security/correctness/scope checklist, and a clear verdict format (`approve` or `approve once the blockers are fixed`). Running `/milestone-tasks review` saves `docs/reviews/<task-id>-review.md` and updates `docs/progress.md` without editing source code, tests, or task specs.
+- **Independent, zero-context code review:** Every review prompt includes the exact diff command, required reading, copied acceptance criteria, quoted design constraints, a standard security/correctness/scope checklist, and a clear verdict format (`approve`, `changes requested`, or `approve once the blockers are fixed`). Running `/milestone-tasks review` saves `docs/reviews/<task-id>-review.md` and updates `docs/progress.md` without editing source code, tests, or task specs.
 
 ## Files Created in Your Project
 

@@ -1,6 +1,7 @@
 # m3-01: Align review verdicts with progress status and reclaim SKILL.md headroom
 
-**Status:** todo
+**Status:** done
+**Base:** 5bc3950
 **Depends on:** none
 
 ## Goal
@@ -34,10 +35,10 @@ Out of scope:
 - Produces: an aligned 3-way verdict across the skill, template, example, and README, plus a leaner `SKILL.md` under 7,000 bytes.
 
 ## Acceptance criteria
-- [ ] `review-prompt-template.md`, `write-review-prompt.md`, `run-review.md`, `examples/url-shortener/docs/reviews/m1-01-review-prompt.md`, and `README.md` all specify the same 3-way verdict (`approve`, `changes requested`, `approve once the blockers are fixed`) and agree on the `Review` column and next step for each case.
-- [ ] `fix.md` step 3 treats only `approve` with 0 blockers and 0 should-fix as a clean approval, routes both `changes requested` and `approve once the blockers are fixed` to fixes, and remains backward-compatible with an external review whose verdict says `approve` while listing a blocker or should-fix item.
-- [ ] `wc -c skills/milestone-tasks/SKILL.md` is strictly under 7,000 bytes, and no guardrail, Finish rule requirement, mode table link, or Kickoff prefix rule is dropped.
-- [ ] `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0.
+- [x] `review-prompt-template.md`, `write-review-prompt.md`, `run-review.md`, `examples/url-shortener/docs/reviews/m1-01-review-prompt.md`, and `README.md` all specify the same 3-way verdict (`approve`, `changes requested`, `approve once the blockers are fixed`) and agree on the `Review` column and next step for each case.
+- [x] `fix.md` step 3 treats only `approve` with 0 blockers and 0 should-fix as a clean approval, routes both `changes requested` and `approve once the blockers are fixed` to fixes, and remains backward-compatible with an external review whose verdict says `approve` while listing a blocker or should-fix item.
+- [x] `wc -c skills/milestone-tasks/SKILL.md` is strictly under 7,000 bytes, and no guardrail, Finish rule requirement, mode table link, or Kickoff prefix rule is dropped.
+- [x] `python3 scripts/validate.py` and `python3 -m unittest discover -s tests -v` pass with exit 0.
 
 ## Review focus
 - Confirm tightening `SKILL.md` did not weaken any safety boundary (untrusted branches, deploy approval, finish rule precedence, fresh-context rules, or on-demand reference loading).

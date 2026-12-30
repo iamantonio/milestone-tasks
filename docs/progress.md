@@ -24,7 +24,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 | m3-06 | [Add repeatable local behavioral evals and harden validator Unicode hygiene](tasks/m3-06-repeatable-behavioral-evals.md) | done | m3-05 | fixes applied |
 | m3-07 | [Prepare v1.8.0 release](tasks/m3-07-v1-8-0-release-prep.md) | done | m3-01, m3-02, m3-03, m3-04, m3-05, m3-06 | approved |
 | m4-01 | [Stop `run` and `next` on unresolved plan-review blockers](tasks/m4-01-plan-review-gate.md) | done | none | fixes applied |
-| m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | todo | m4-01 | — |
+| m4-02 | [Move milestone closeout into its own reference file](tasks/m4-02-closeout-reference.md) | done | m4-01 | pending |
 | m4-03 | [Review the finished milestone as a whole](tasks/m4-03-milestone-review.md) | todo | m4-02 | — |
 | m4-04 | [Make reviewers show how they tried to break the work](tasks/m4-04-stricter-reviews.md) | todo | m4-03 | — |
 | m4-05 | [Settle open questions before writing a plan](tasks/m4-05-ask-before-planning.md) | todo | m4-04 | — |
@@ -45,7 +45,7 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 - Per-agent skill paths (checked 2026-12-11): Gemini CLI user `~/.gemini/skills/` or `~/.agents/skills/` (workspace `.gemini/skills/` or `.agents/skills/`); Antigravity App/IDE global `~/.gemini/config/skills/` only (Antigravity CLI also reads `~/.gemini/skills/`); Codex user `~/.agents/skills/` or repo `.agents/skills/` (cwd up to repo root). README cites only these.
 - `.claude-plugin/marketplace.json` defines marketplace `iamantonio-milestone-tasks` (`<owner>-<repo>`, required by Claude Code's GitHub installer) with entry `milestone-tasks`, `source: "./"` (`claude plugin validate .` accepts it), install id `milestone-tasks@iamantonio-milestone-tasks`. `validate.py` checks name match with `plugin.json`, no reserved names, and no `..`/non-`./` relative sources.
 - Mode 2 and Mode 4 update docs *before* committing; write the review prompt after the commit for `<base>..<task commit>`, and record `**Base:**` in the task file when starting.
-- At milestone closeout (when the last review settles), archive that milestone's detailed dated entries to `docs/archive/m<N>-progress.md` (updating relative links), link it from the milestone summary in `docs/progress.md`, keep active milestone entries in `docs/progress.md`, and prune stale gotchas (aim for <= 20 concise bullets).
+- The milestone closeout rules (summary, archive, gotcha pruning) live only in `references/closeout.md`. `run-review.md` step 5 and `fix.md` steps 3 and 6 open it when the last review settles; their own commit includes the archive. Change the rules there and don't repeat them in the mode files.
 - Mode 3 routes milestone ids (`m<N>`, no `-<NN>` task suffix, or explicit plan-review requests) to `references/plan-review.md` (writing `docs/reviews/m<N>-plan-review.md`, read-only on code/specs), while task ids (`m<N>-<NN>`) and bare `review` (sole task with Review `pending`) route to `write-review-prompt.md` / `run-review.md`.
 - Mode 0 (`init`) handles both greenfield and brownfield repos (read-only inspection of `README`, manifests, CI, and `AGENTS.md`/`CLAUDE.md` first, seeding **Codebase Patterns & Gotchas** with verified facts without running uninspected scripts); Mode 1 (`plan`) supports 1–3 tasks for focused milestones alongside 4–10 for larger ones while keeping single-session, one-sitting reviewability.
 - Behavior changes to `SKILL.md` can be tested with `python3 evals/run_evals.py --dry-run` (fixture/assertion self-check, zero LLM calls) and locally against real CLIs via `python3 evals/run_evals.py --agent claude` (copies the skill to a temp repo's `.claude/skills/`) or `--agent codex` (`.agents/skills/`); judge by `git log` and the files, not the reply. The one exception is a correct stop, which leaves nothing on disk: those scenarios also check `ctx.final_reply`, the agent's last message only.
@@ -207,3 +207,23 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
   - Criteria 6 to 9: the tests named in the `m4-01` entry -> `ok`. With the old pattern put back, `test_evals_milestone_review_request_forms` fails on both new cases.
   - Criterion 10: `python3 scripts/validate.py` -> `Validation passed (87 markdown files checked).`; `python3 -m unittest discover -s tests -v` -> `Ran 72 tests`, `OK`; `python3 evals/run_evals.py --dry-run` -> `8/8 passed`, also with `--agent codex`.
   - Criterion 11: still `[unverified]`. The user hasn't approved paid model calls, so no agent has followed these instructions yet.
+
+### 2026-12-30 — m4-02: Move milestone closeout into its own reference file
+- **Base:** 6a038e5
+- **Built:** the closeout rules moved from the **Starting a new milestone** section of `SKILL.md` to `references/closeout.md` (D2 in [m4-design.md](m4-design.md#d2-milestone-closeout-lives-in-its-own-file)). A session opens that file only when it settles a milestone's last review: at step 5 of `run-review.md`, or at step 3 or 6 of `fix.md`.
+  - The three rules (summary, archive, gotcha pruning) moved word for word, and so did the condition for closing. New text says which steps use the file, that the calling mode's own commit includes the archive, and to change nothing if the condition isn't met. "Then tell the user" is now "When that mode ends, tell the user", so the session finishes its commit and the **Finish rule** first.
+  - `run-review.md` and `fix.md` no longer repeat the rules. Their step numbers and commit steps didn't change.
+  - `SKILL.md` names `closeout.md` in the Mode 3 and Mode 4 rows, and its **Files** list now has `docs/archive/m<N>-progress.md`.
+  - `README.md` didn't need a change: nothing in it names the old section, and its repository tree lists `references/` as a folder.
+- **Files changed:** `skills/milestone-tasks/SKILL.md`, `skills/milestone-tasks/references/` (`closeout.md` new, `run-review.md`, `fix.md`), `docs/tasks/m4-02-closeout-reference.md`, `docs/progress.md`.
+- **Acceptance:**
+  - Rules (criterion 1): each of the three bullets and the condition from `git show 6a038e5:skills/milestone-tasks/SKILL.md`, searched for in `closeout.md` with `grep -cF` -> `1` each. `grep -cF 'tell the user to open a new session for'` -> `1`.
+  - Old name (criterion 2): `grep -rn "Starting a new milestone" skills README.md` -> no output, exit 1.
+  - Same steps, same commit (criterion 3): `grep -c '(closeout.md) now'` -> `1` in `run-review.md` (step 5) and `2` in `fix.md` (steps 3 and 6), each saying "before you commit". `git diff 6a038e5 -- skills/milestone-tasks/references` shows no change to the commit instructions that include the archive. By hand, these cases reach `closeout.md`: last review approved, last clean approval recorded by `fix`, last should-fix-only fix. These don't: changes requested, a fixed blocker (`pending`), and an approval while other tasks are unfinished.
+  - Size (criterion 4): `wc -c skills/milestone-tasks/SKILL.md` -> `7239`.
+  - Checks (criterion 5): `python3 scripts/validate.py` -> `Validation passed (88 markdown files checked).`; `python3 -m unittest discover -s tests -v` -> `Ran 72 tests`, `OK`; `python3 evals/run_evals.py --dry-run` -> `8/8 passed`. All exit 0.
+- **Discoveries for next tasks:**
+  - `m4-03` has 760 bytes left in `SKILL.md` (7,239 of a required 7,999 or less). Its new mode table entries and routing have to fit in that.
+  - `m4-03` changes who closes a milestone, so it must also update the first line of `closeout.md`, which lists the calling steps, and the Mode 3 and Mode 4 rows of `SKILL.md`.
+  - Only sessions that settle a last review see the closeout rules now. Before, every session had them, because `SKILL.md` always loads. No mode told a `plan` or `next` session to close a milestone that was left open, so no written step is lost. In `m4-03`, `plan` and `next` have to point to the review that is due.
+- **Open items:** no agent has followed the new pointers yet. No eval scenario closes a milestone, and live evals make paid model calls, which the user hasn't approved for this run. `milestone-review-clean` in `m4-03` will be the first scenario to cover a closeout.

@@ -1,6 +1,7 @@
 # m4-02: Move milestone closeout into its own reference file
 
-**Status:** todo
+**Status:** done
+**Base:** 6a038e5
 **Depends on:** m4-01
 
 ## Goal
@@ -29,11 +30,11 @@ Out of scope:
 - Produces: `references/closeout.md` and a smaller `SKILL.md`.
 
 ## Acceptance criteria
-- [ ] `closeout.md` contains every rule from the old section: the conditions, the summary contents, moving entries to `docs/archive/m<N>-progress.md` with relative links updated, keeping active milestones' entries, pruning to about 20 bullets, and telling the user to open a new session for the next plan.
-- [ ] `grep -rn "Starting a new milestone" skills README.md` returns no matches.
-- [ ] Every place that closed a milestone before (`run-review.md` step 5, `fix.md` steps 3 and 6) opens `closeout.md` at that step, and still commits the archive in the same commit as before.
-- [ ] `wc -c skills/milestone-tasks/SKILL.md` prints 7,300 or less (the old section is about 760 bytes).
-- [ ] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
+- [x] `closeout.md` contains every rule from the old section: the conditions, the summary contents, moving entries to `docs/archive/m<N>-progress.md` with relative links updated, keeping active milestones' entries, pruning to about 20 bullets, and telling the user to open a new session for the next plan.
+- [x] `grep -rn "Starting a new milestone" skills README.md` returns no matches.
+- [x] Every place that closed a milestone before (`run-review.md` step 5, `fix.md` steps 3 and 6) opens `closeout.md` at that step, and still commits the archive in the same commit as before.
+- [x] `wc -c skills/milestone-tasks/SKILL.md` prints 7,300 or less (the old section is about 760 bytes).
+- [x] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
 
 ## Review focus
 - Compare the old section with `closeout.md` rule by rule. Any lost or changed rule is a finding.

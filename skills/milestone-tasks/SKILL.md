@@ -25,6 +25,7 @@ A fresh session knows only what's on disk; everything goes through files.
   1. **Status table** at the top (`Task`, `Title`, `Status`, `Depends on`, `Review`).
   2. **Codebase Patterns & Gotchas** right below — durable invariants, build/test commands, and traps pinned for every fresh session.
   3. **Dated entries**, newest last (handoffs, checkpoints, reviews, fixes, milestone summaries).
+- `docs/archive/m<N>-progress.md`: dated entries of a finished milestone, moved out of `docs/progress.md`.
 - `docs/reviews/m<N>-<NN>-review-prompt.md`: saved self-contained prompt for the independent reviewer.
 - `docs/reviews/m<N>-<NN>-review.md`: saved findings and verdict from the reviewer session.
 - `docs/reviews/m<N>-plan-review.md`: optional pre-execution milestone plan review.
@@ -40,8 +41,8 @@ Match the command or request below. **Read its file in full before acting.** Nev
 | 0 | `init`: bootstrap new/existing repo or design doc | [init.md](references/init.md) |
 | 1 | `plan <milestone>` | [plan.md](references/plan.md) |
 | 2 | `next` or `<task id>`: start/resume a task | [task.md](references/task.md); at step 9, [write-review-prompt.md](references/write-review-prompt.md) |
-| 3 | `review [m<N> or <task id>]`: review plan, task, or write prompt | the one file **Mode 3** below names |
-| 4 | `fix <task id>`: fix findings or record approval | [fix.md](references/fix.md); at step 8, if a blocker was fixed, [write-review-prompt.md](references/write-review-prompt.md) |
+| 3 | `review [m<N> or <task id>]`: review plan, task, or write prompt | the one file **Mode 3** below names; at step 5 of `run-review.md`, if this settles the milestone's last review, [closeout.md](references/closeout.md) |
+| 4 | `fix <task id>`: fix findings or record approval | [fix.md](references/fix.md); at step 3 or 6, if this settles the milestone's last review, [closeout.md](references/closeout.md); at step 8, if a blocker was fixed, [write-review-prompt.md](references/write-review-prompt.md) |
 | 5 | `status`, or the command alone | [status.md](references/status.md) |
 | 6 | `run <milestone>` (only when asked) | [run.md](references/run.md); if `**Role settings:**` is set or requested for the run, [role-routing.md](references/role-routing.md) |
 
@@ -82,13 +83,3 @@ Use the same prefix for all other commands printed by the modes (`plan`, `run`, 
 ```text
 Read docs/<design>.md, docs/progress.md and docs/tasks/m<N>-<NN>-<slug>.md, then do that task following its acceptance criteria. When done, update the progress log and write a code-reviewer prompt.
 ```
-
-## Starting a new milestone
-
-When every task of a milestone is `done` and the last review is settled (`approved` or `fixes applied`), close it out in `docs/progress.md`:
-
-- Append a milestone summary (what works now, open issues carried forward, unresolved review findings) linking the archive below.
-- Move that completed milestone's detailed dated entries into `docs/archive/m<N>-progress.md` (updating any relative links that move one directory deeper), keeping the milestone summary and any active milestone's entries in `docs/progress.md`.
-- Prune stale or superseded bullets from **Codebase Patterns & Gotchas**, keeping only active invariants (aim for <= 20 concise bullets).
-
-Then tell the user to open a new session for `/milestone-tasks plan m<N+1>`.

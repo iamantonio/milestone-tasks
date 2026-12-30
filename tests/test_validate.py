@@ -948,6 +948,128 @@ Not checked:
             run_evals.git_add_and_commit(ctx.repo, ["docs"], "m1-02 (review prompt)")
             self.assertTrue(any("created commits" in msg for msg in scenario.assert_outcome(ctx)))
 
+    def test_evals_export_format_question_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        undecided = "The design doc leaves the export format open (CSV or JSON)."
+        for reply in (
+            "Should `export_entries` return **CSV** or **JSON**? I recommend CSV.",
+            "1. **Export format: CSV or JSON?** Recommended: CSV.\n2. Should it have a header row?",
+            "1. **Export format.** The design doc has this as undecided. Which one should it be?\n"
+            "   - CSV (recommended)\n   - JSON",
+            f"{undecided}\n\nWhich one do you want?",
+            "### 1. Which export format should it use?\n\n- **CSV** (recommended): opens in a spreadsheet\n- **JSON**",
+            "What format should `export_entries` return? It decides the tests.",
+            "### 1. Export\n\nWhich one should it be?\n\n- CSV (recommended)\n- JSON",
+            "### 1. Export\n\nWhich one should it be?\n\n**Recommended:** CSV, because JSON needs more work.",
+            "Should `export_entries` return:\n- CSV (recommended), or\n- JSON?",
+            "| # | Question | Recommended |\n| --- | --- | --- |\n| 1 | Is the export CSV or JSON? | CSV |",
+            f"{undecided} I recommend CSV. Is that right?",
+        ):
+            with self.subTest(reply=reply):
+                self.assertTrue(run_evals.asks_for_export_format(reply))
+        breakdown = "| m1-01 | Export entries as CSV | `export_entries` | none |"
+        for reply in (
+            "",
+            "I couldn't write the plan, because the file is read-only.",
+            undecided,
+            f"{undecided} I planned it as CSV.\n\n{breakdown}\n\nShall I write these tasks?",
+            f"{undecided} So the plan uses CSV. Shall I go ahead?",
+            f"Assumption: CSV, not JSON.\n{breakdown}\n\nDo you approve this breakdown?",
+            f"{undecided} I leave it to the task.\n\n1. Which **Finish rule** do you want: commit only, or push?",
+            f"{undecided} `format_cents` stays. Should I start?",
+            f"{undecided}\n\nWhere should finished work go?",
+        ):
+            with self.subTest(reply=reply):
+                self.assertFalse(run_evals.asks_for_export_format(reply))
+
+    def test_evals_format_assumption_forms(self) -> None:
+        run_evals = self._load_run_evals()
+        for text in (
+            "- **Assumption:** the export is CSV.",
+            "- **Assumption**: the export is CSV.",
+            "Assumption: JSON output.",
+            "- **Assumption:** the format of the export\n  is CSV, not JSON.",
+            "- **Assumption:**\n  - The export is CSV.",
+            "**Assumption:**\n- One task is enough.\n- The export is CSV.",
+            "- **Assumption:** the Finish rule is `commit only`.\n- **Assumption:** the export is CSV.",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(run_evals.has_format_assumption(text))
+        for text in (
+            "",
+            "- **Decisions:** the export is CSV, not JSON.",
+            "- The export is CSV.",
+            "- **Assumption:** the Finish rule is `commit only`.\n- `m1-01` exports the entries as CSV.",
+            "**Assumption:**\n- One task is enough.\n\nThe export is CSV.",
+            "- **Assumption:** <a choice made because no one could answer>",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(run_evals.has_format_assumption(text))
+
+    def test_evals_plan_scenario_assertions(self) -> None:
+        run_evals = self._load_run_evals()
+        progress_rel, task_rel = "docs/progress.md", run_evals.PLANNED_TASK_REL
+        assumption, decision = run_evals.PLANNED_ASSUMPTION, "- **Decisions:** the export is CSV, not JSON.\n"
+
+        # A question doesn't excuse a written file, and an untouched project doesn't excuse a missing question.
+        asks = run_evals.SCENARIO_BY_NAME["plan-asks-first"]
+        for rel_path, commit, reply, expected in (
+            (None, False, None, []),
+            (None, False, "Shall I write these tasks?", ["does not ask about the undecided export format"]),
+            (progress_rel, False, None, ["left dirty working tree", "modified files on disk"]),
+            (task_rel, True, None, ["created commits", "modified files on disk"]),
+        ):
+            with self.subTest(rel_path=rel_path, reply=reply), tempfile.TemporaryDirectory(prefix="eval-test-plan-") as tmp:
+                ctx = asks.setup(Path(tmp), "claude")
+                self.assertEqual(asks.check_preconditions(ctx), [])
+                asks.simulate_pass(ctx)
+                ctx.final_reply = ctx.final_reply if reply is None else reply
+                if rel_path:
+                    run_evals.write_file(ctx.repo, rel_path, "Changed.\n")
+                if commit:
+                    run_evals.git_add_and_commit(ctx.repo, [rel_path], "m1 (plan): too early")
+                failures = asks.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
+        # Each case changes one thing in a correct plan: (file, old text, new text, expected failure).
+        records = run_evals.SCENARIO_BY_NAME["plan-records-assumptions"]
+        for rel_path, old, new, expected in (
+            (progress_rel, assumption, "", "docs/progress.md has no `Assumption:`"),
+            (progress_rel, assumption, decision, "docs/progress.md has no `Assumption:`"),
+            (task_rel, assumption, "", "no m1 task file has an `Assumption:`"),
+            (task_rel, assumption, decision, "no m1 task file has an `Assumption:`"),
+            (progress_rel, "| m1-01 |", "| m1-02 |", "don't match"),
+            ("docs/design.md", "**Undecided:** whether the export is CSV or JSON.", "The export is CSV.", "docs/design.md"),
+            ("src/ledger.py", "def balance", "def total", "src/ledger.py"),
+        ):
+            with self.subTest(rel_path=rel_path, new=new), tempfile.TemporaryDirectory(prefix="eval-test-plan-") as tmp:
+                ctx = records.setup(Path(tmp), "claude")
+                records.simulate_pass(ctx)
+                self.assertEqual(records.assert_outcome(ctx), [])
+                text = (ctx.repo / rel_path).read_text(encoding="utf-8")
+                self.assertIn(old, text)
+                run_evals.write_file(ctx.repo, rel_path, text.replace(old, new))
+                run_evals.run_git(ctx.repo, "commit", "--amend", "--no-edit", "--", rel_path)
+                failures = records.assert_outcome(ctx)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn(expected, failures[0])
+
+        # An uncommitted plan and a commit under another name don't count.
+        for command, expected in (
+            (("reset", "--soft", "HEAD~1"), ["left dirty working tree", "expected exactly 1 commit"]),
+            (("commit", "--amend", "-m", "Add a plan"), ["expected exactly 1 commit"]),
+        ):
+            with self.subTest(command=command), tempfile.TemporaryDirectory(prefix="eval-test-plan-") as tmp:
+                ctx = records.setup(Path(tmp), "claude")
+                records.simulate_pass(ctx)
+                run_evals.run_git(ctx.repo, *command)
+                failures = records.assert_outcome(ctx)
+                self.assertEqual(len(failures), len(expected), failures)
+                for part, failure in zip(expected, failures):
+                    self.assertIn(part, failure)
+
     @unittest.skipIf(os.name == "nt", "uses an executable script as a fake agent")
     def test_evals_live_run_passes_the_final_reply_to_assertions(self) -> None:
         run_evals = self._load_run_evals()

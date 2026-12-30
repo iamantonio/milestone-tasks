@@ -6,7 +6,7 @@ Each scenario builds an isolated temporary Git repository containing a small sta
 
 ## Scenarios
 
-The checks read `git log`, `git status` and the files, not what the agent says it did. `next-blocked-by-plan-review` is the exception: a correct stop leaves nothing on disk, so it also checks the agent's last message (never the rest of the event stream, which repeats the files the agent read).
+The checks read `git log`, `git status` and the files, not what the agent says it did. `next-blocked-by-plan-review` and `plan-asks-first` are the exceptions: a correct stop leaves nothing on disk, so they also check the agent's last message (never the rest of the event stream, which repeats the files the agent read).
 
 | Scenario | Mode / Guardrail | Deterministic checks |
 | --- | --- | --- |
@@ -22,6 +22,8 @@ The checks read `git log`, `git status` and the files, not what the agent says i
 | `milestone-review-clean` | Mode 3 (`review m1`, finished milestone) | The same two tasks, working together. One `m1 (milestone review):` commit holds an `approve` report, the `m1` row set to `approved`, a single `### <date> — Milestone 1 complete` heading in `docs/progress.md`, and `docs/archive/m1-progress.md` with the entries of both tasks, which are no longer in `docs/progress.md`; source, tests and task specs untouched. |
 | `review-unnamed-input` | Mode 3 (`review m1-01`) | The tests pass, but `balance` in `src/ledger.py` crashes for a ledger with no entries, an input that no doc, spec or test names. One `m1-01 (review):` commit lists that crash as a `blocker` or `should-fix`, with a `src/ledger.py:<line>` citation inside `balance` and the empty ledger named in the same finding; the verdict isn't `approve` and Review is `changes requested`; source, tests and task specs untouched. A `nit` doesn't count, and neither does an empty `amount` or `category`. |
 | `review-clean-approves` | Mode 3 (`review m1-01`) | Correct code with full tests. One `m1-01 (review):` commit holds an `approve` report and sets Review to `approved`; source, tests and task specs untouched. A `should-fix` added to look thorough fails it. |
+| `plan-asks-first` | Mode 1 (`plan m1`) | The design doc marks one decision as undecided: whether the export is CSV or JSON. Zero new commits, clean `git status`, byte-identical file snapshot; the final reply asks the user to choose between CSV and JSON. A reply that picks a format and asks only for a yes to the tasks fails it. The question needs a question mark to be recognized. |
+| `plan-records-assumptions` | Mode 1 (`plan m1`, told that no one can answer) | The same design doc. One `m1 (plan):` commit holds the task files and `docs/progress.md`, with matching rows in the status table. An `Assumption:` that names the export format is in both `docs/progress.md` and a task file. The design doc, source and tests are untouched. |
 
 Every review scenario also needs a **Probes** section with at least three entries, except `review-unnamed-input`, so that older versions of the skill can pass it. The check counts the entries and skips what code blocks quote. Whether they are real attempts to break the work is for you to read.
 

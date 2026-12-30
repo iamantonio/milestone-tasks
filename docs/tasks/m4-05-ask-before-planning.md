@@ -1,6 +1,7 @@
 # m4-05: Settle open questions before writing a plan
 
-**Status:** todo
+**Status:** done
+**Base:** 0a7eadf
 **Depends on:** m4-04
 
 ## Goal
@@ -32,16 +33,16 @@ Out of scope:
 - Produces: the answers as `Decisions:` in the dated plan entry and in the `## Context` of the tasks they affect, or `Assumption:` lines in both places. Answers that set a lasting constraint also go into the design doc, if there is one.
 
 ## Acceptance criteria
-- [ ] `plan.md` says: look up facts first; ask only decisions that would change the tasks; ask them all at once, each with a recommended answer, including an unset **Finish rule**; ask nothing when nothing is open.
-- [ ] `plan.md` says: show the breakdown (id, title, what it delivers, depends on) and wait for a yes before writing any file. A user who already approved the breakdown isn't asked again.
-- [ ] `plan.md` says how to tell that no one can answer: only when the request, or the agent that launched the session, says so. Otherwise it prints the questions or the breakdown and ends the turn without writing files.
-- [ ] `plan.md` says what to do when no one can answer: write the plan without waiting for a yes, use the recommended answers, record each as `Assumption:` in the plan entry and the affected task's `## Context`, and list them in the final message. An unset **Finish rule** still falls back to `commit only`. The stop from `m4-03`, when a review or fix of the milestone before this one is due, still applies unless the request says to go on.
-- [ ] `plan.md` says that an answer which sets a lasting constraint also goes into an existing design doc, that an assumption never does, and that the plan commit includes the design doc when this mode changed it. If that file already had uncommitted edits, it says so and leaves the file uncommitted.
-- [ ] `evals/run_evals.py` has two new scenarios, listed in `evals/README.md`, on a design doc that marks one decision as undecided:
+- [x] `plan.md` says: look up facts first; ask only decisions that would change the tasks; ask them all at once, each with a recommended answer, including an unset **Finish rule**; ask nothing when nothing is open.
+- [x] `plan.md` says: show the breakdown (id, title, what it delivers, depends on) and wait for a yes before writing any file. A user who already approved the breakdown isn't asked again.
+- [x] `plan.md` says how to tell that no one can answer: only when the request, or the agent that launched the session, says so. Otherwise it prints the questions or the breakdown and ends the turn without writing files.
+- [x] `plan.md` says what to do when no one can answer: write the plan without waiting for a yes, use the recommended answers, record each as `Assumption:` in the plan entry and the affected task's `## Context`, and list them in the final message. An unset **Finish rule** still falls back to `commit only`. The stop from `m4-03`, when a review or fix of the milestone before this one is due, still applies unless the request says to go on.
+- [x] `plan.md` says that an answer which sets a lasting constraint also goes into an existing design doc, that an assumption never does, and that the plan commit includes the design doc when this mode changed it. If that file already had uncommitted edits, it says so and leaves the file uncommitted.
+- [x] `evals/run_evals.py` has two new scenarios, listed in `evals/README.md`, on a design doc that marks one decision as undecided:
   - `plan-asks-first`: a plain `plan m1`. It passes only if no task file, commit or other file change exists afterwards, and the final reply asks about the undecided decision.
   - `plan-records-assumptions`: the prompt says no one can answer questions. It passes only if the plan is committed and `Assumption:` appears in both `docs/progress.md` and a task file.
-- [ ] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
-- [ ] Both scenarios pass live with `--agent claude`, or the progress entry records it as `[unverified]` with the reason.
+- [x] `python3 scripts/validate.py`, `python3 -m unittest discover -s tests -v` and `python3 evals/run_evals.py --dry-run` exit 0.
+- [x] Both scenarios pass live with `--agent claude`, or the progress entry records it as `[unverified]` with the reason. *(Met by the last option: the live runs were not made.)*
 
 ## Review focus
 - A clear, complete request must not turn into an interview. Follow one through the text.

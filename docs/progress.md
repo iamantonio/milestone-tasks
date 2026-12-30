@@ -137,3 +137,6 @@ Design docs: [docs/improvements-research.md](improvements-research.md), and [doc
 - **Still deferred:** from the `m3` carry-forward, `claude plugin validate` and `skills-ref` in CI, `scripts/status.py`, and real-client install checks.
 - `v1.8.0` was tagged and released on 2026-12-30, which settles the open publishing item in the Milestone 3 summary.
 - The existing **Finish rule** stays in effect.
+
+### 2026-12-30 — m4 plan review
+- Reviewed the `m4` plan at `189e184`: 0 blockers, 5 should-fix (`m4-03` two, `m4-04` two, `m4-05` one), 6 nits. Verdict: changes requested ([full review](reviews/m4-plan-review.md)).
